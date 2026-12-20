@@ -1,6 +1,7 @@
 /* Talreich: Verbindung zum Server. Der Server rechnet die Welt, der Browser zeigt sie an. */
 const NET = (() => {
-  const C = window.TR_CONF, sb = supabase.createClient(C.url, C.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
+  const C = window.TR_CONF, CODE = 'talreich-code';
+  let code = null; try { code = localStorage.getItem(CODE); } catch { }
   const q = new URLSearchParams(location.search), TEST = q.has('testwelt'), CACHE = 'talreich-' + (TEST ? 'test' : 'live');
   const st = { seq: 0, test: TEST, admin: false, busy: false, wait: [], ev: [], v: C.v, on: null, last: 0, err: 0 };
   let key = null;   // Testschlüssel für automatische Tests (nur Testwelten)
@@ -8,10 +9,10 @@ const NET = (() => {
 
   async function call(body) {
     const h = { 'Content-Type': 'application/json', apikey: C.key };
-    if (key) h['x-test-key'] = key; else { const { data } = await sb.auth.getSession(); if (!data.session) throw Object.assign(new Error('Bitte melde dich an.'), { login: true }); h.Authorization = 'Bearer ' + data.session.access_token; }
+    if (key) h['x-test-key'] = key; else { if (!code) throw Object.assign(new Error('Bitte gib deinen Spielercode ein.'), { login: true }); h['x-spielcode'] = code; }
     const r = await fetch(C.url + '/functions/v1/spiel', { method: 'POST', headers: h, body: JSON.stringify({ ...body, test: TEST, since: st.seq, tz: -new Date().getTimezoneOffset() }) });
     const j = await r.json().catch(() => ({ error: 'Keine Antwort vom Server.' }));
-    if (r.status === 401) throw Object.assign(new Error(j.error), { login: true });
+    if (r.status === 401) { if (!key) forget(); throw Object.assign(new Error(j.error), { login: true }); }
     if (j.error) throw new Error(j.error);
     st.test = j.test; st.admin = j.admin; st.v = j.v; st.last = Date.now(); st.err = 0;
     for (const x of j.events || []) if (x.n > st.seq) st.ev.push(x.e);
@@ -47,38 +48,43 @@ const NET = (() => {
 
   // Erster Start: anmelden, dann Welt laden (bei langer Abwesenheit in Etappen).
   async function start(progress) {
-    if (!key) { const { data } = await sb.auth.getSession(); if (!data.session) await login(); }
+    if (!key && !code) await login();
     const old = cached(); if (old) st.seq = old.seq || 0;
     let j = await call({ op: 'load' });
     while (j.more) { progress(j.state); j = await call({ op: 'load' }); }
     return { S: j.state, old: old?.S };
   }
 
-  // Anmeldung mit E-Mail und Passwort: klappt auch in der App auf dem Startbildschirm (eigener Speicher).
+  const forget = () => { code = null; try { localStorage.removeItem(CODE); localStorage.removeItem(CACHE); } catch { } };
+  const keep = c => { code = c; try { localStorage.setItem(CODE, c); } catch { } };
+  const pretty = c => c.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-');
+
+  // Start ohne Code: neues Spiel (Code wird erzeugt und angezeigt) oder vorhandenen Code eingeben.
   function login() {
     return new Promise(done => {
       const d = document.createElement('div'); d.id = 'login';
-      d.innerHTML = `<div class="lg pan"><h1>Talreich</h1><p>Melde dich mit E-Mail und Passwort an.</p><input id="lgm" type="email" autocomplete="email" placeholder="deine@email.de"><input id="lgp" type="password" autocomplete="current-password" placeholder="Passwort (mind. 8 Zeichen)"><button class="bt g w" id="lgs">Anmelden</button><button class="bt w" id="lgn">Neues Konto anlegen</button><button class="lk" id="lgr">Passwort vergessen?</button><p id="lge" class="dn"></p></div>`;
-      document.body.append(d); const $ = s => d.querySelector(s), msg = (t, ok) => { $('#lge').textContent = t; $('#lge').className = ok ? '' : 'dn'; };
-      const val = () => { const m = $('#lgm').value.trim(), pw = $('#lgp').value; if (!/.+@.+\..+/.test(m)) { msg('Bitte eine gültige E-Mail eingeben.'); return null; } return { m, pw }; };
-      const busy = on => d.querySelectorAll('button').forEach(b => b.disabled = on);
-      const fin = () => { d.remove(); done(); };
-      const why = e => /invalid login/i.test(e.message) ? 'E-Mail oder Passwort stimmt nicht.' : /not confirmed/i.test(e.message) ? 'Bitte bestätige zuerst deine E-Mail über den Link in der Mail.' : /rate|seconds|security purposes/i.test(e.message) ? 'Bitte warte kurz, bevor du es noch einmal versuchst.' : /password/i.test(e.message) ? 'Das Passwort braucht mindestens 8 Zeichen.' : 'Das hat nicht geklappt. Bitte versuche es noch einmal.';
-      const back = location.origin + location.pathname;
-      $('#lgs').onclick = async () => { const v = val(); if (!v) return; busy(true); const { error } = await sb.auth.signInWithPassword({ email: v.m, password: v.pw }); busy(false); if (error) return msg(why(error)); fin(); };
-      $('#lgn').onclick = async () => { const v = val(); if (!v) return; if (v.pw.length < 8) return msg('Das Passwort braucht mindestens 8 Zeichen.'); busy(true); const { data, error } = await sb.auth.signUp({ email: v.m, password: v.pw, options: { emailRedirectTo: back } }); busy(false); if (error) return msg(why(error)); if (data.session) return fin(); msg(data.user?.identities?.length === 0 ? 'Für diese E-Mail gibt es schon ein Konto. Melde dich an oder tippe auf „Passwort vergessen?“.' : 'Fast geschafft: Bestätige deine E-Mail über den Link in der Mail. Danach meldest du dich hier an.', true); };
-      $('#lgr').onclick = async () => { const v = val(); if (!v) return; busy(true); const { error } = await sb.auth.resetPasswordForEmail(v.m, { redirectTo: back }); busy(false); if (error) return msg(why(error)); msg('Wir haben dir eine Mail geschickt. Über den Link legst du ein neues Passwort fest, danach meldest du dich hier an.', true); };
-      sb.auth.onAuthStateChange((e, s) => { if (s && e !== 'PASSWORD_RECOVERY' && document.body.contains(d)) fin(); });
+      d.innerHTML = `<div class="lg pan"><h1>Talreich</h1><p>Fünf Häuser, ein Tal, zwölf Wochen.</p><button class="bt g w" id="lgn">Neues Spiel starten</button><p class="or">oder mit deinem Spielercode weiterspielen</p><input id="lgc" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="bt w" id="lgs">Weiterspielen</button><p id="lge" class="dn"></p></div>`;
+      document.body.append(d); const $ = s => d.querySelector(s), msg = t => $('#lge').textContent = t, busy = on => d.querySelectorAll('button').forEach(b => b.disabled = on);
+      $('#lgc').oninput = e => { const v = pretty(e.target.value).slice(0, 19); if (v !== e.target.value) e.target.value = v; };
+      $('#lgs').onclick = async () => {
+        const c = $('#lgc').value.replace(/[^A-Za-z0-9]/g, ''); if (c.length !== 16) return msg('Der Spielercode hat 16 Zeichen.');
+        busy(true); keep(pretty(c)); try { await call({ op: 'load' }); d.remove(); done(); } catch (e) { forget(); msg(e.login ? 'Diesen Spielercode kennen wir nicht. Bitte prüfe ihn noch einmal.' : (e.message || 'Keine Verbindung zum Server.')); } finally { busy(false); }
+      };
+      $('#lgn').onclick = async () => {
+        busy(true); let j; try { const r = await fetch(C.url + '/functions/v1/spiel', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key }, body: JSON.stringify({ op: 'konto' }) }); j = await r.json(); } catch { j = { error: 'Keine Verbindung zum Server.' }; } busy(false);
+        if (!j.code) return msg(j.error || 'Das hat nicht geklappt.');
+        keep(j.code); showCode(j.code, true, () => { d.remove(); done(); });
+      };
     });
   }
-  // Link aus "Passwort vergessen": neues Passwort festlegen.
-  sb.auth.onAuthStateChange(e => {
-    if (e !== 'PASSWORD_RECOVERY') return;
+  // Code anzeigen: beim ersten Start und im Menü.
+  function showCode(c, first, then) {
     const d = document.createElement('div'); d.id = 'login';
-    d.innerHTML = `<div class="lg pan"><h1>Talreich</h1><p>Lege dein neues Passwort fest.</p><input id="lgp2" type="password" autocomplete="new-password" placeholder="Neues Passwort (mind. 8 Zeichen)"><button class="bt g w" id="lgu">Speichern</button><p id="lge2" class="dn"></p></div>`;
+    d.innerHTML = `<div class="lg pan"><h1>${first ? 'Dein Spielercode' : 'Spielercode'}</h1><p>Mit diesem Code spielst du auf jedem Gerät weiter, zum Beispiel am PC und in der App auf dem Startbildschirm. ${first ? '<b>Schreib ihn dir auf oder mach ein Bildschirmfoto.</b> Ohne Code ist dein Tal verloren.' : 'Gib ihn niemandem, sonst kann er in deinem Namen spielen.'}</p><div class="code">${c}</div><button class="bt w" id="lgk">Code kopieren</button><button class="bt g w" id="lgo">${first ? 'Ich habe ihn notiert' : 'Fertig'}</button></div>`;
     document.body.append(d);
-    d.querySelector('#lgu').onclick = async () => { const pw = d.querySelector('#lgp2').value; if (pw.length < 8) return d.querySelector('#lge2').textContent = 'Das Passwort braucht mindestens 8 Zeichen.'; const { error } = await sb.auth.updateUser({ password: pw }); if (error) return d.querySelector('#lge2').textContent = 'Das hat nicht geklappt. Bitte fordere einen neuen Link an.'; d.remove(); };
-  });
-  const logout = async () => { await sb.auth.signOut(); try { localStorage.removeItem(CACHE); } catch { } location.reload(); };
-  return { st, start, poll, flush, op, send, cache, cached, logout, get test() { return st.test; }, get admin() { return st.admin; } };
+    d.querySelector('#lgk').onclick = async e => { try { await navigator.clipboard.writeText(c); e.target.textContent = 'Kopiert'; } catch { e.target.textContent = 'Bitte von Hand abschreiben'; } };
+    d.querySelector('#lgo').onclick = () => { d.remove(); then?.(); };
+  }
+  const logout = () => { forget(); location.reload(); };
+  return { st, start, poll, flush, op, send, cache, cached, logout, showCode: () => code && showCode(code, false), get code() { return code; }, get test() { return st.test; }, get admin() { return st.admin; } };
 })();
