@@ -145,3 +145,5 @@ p { color: var(--mut); text-wrap: pretty; }
 #login [hidden] { display: none; }
 #login #lgc { display: grid; gap: 10px; }
 #login .dn:empty { display: none; }
+#login .lk { background: none; border: 0; color: var(--ink); opacity: .8; font: 600 15px var(--body); text-decoration: underline; padding: 4px; }
+#login p:not(.dn) { line-height: 1.35; }
