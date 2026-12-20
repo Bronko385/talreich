@@ -126,7 +126,7 @@
   const last = {};
   function set(id, el, h) { if (last[id] === h) return; const f = document.activeElement, key = f && el.contains(f) && f.dataset.a ? [f.dataset.a, f.dataset.v] : null, sc = el.querySelector('.chips')?.scrollLeft; el.innerHTML = h; last[id] = h; if (sc) { const c = el.querySelector('.chips'); c && (c.scrollLeft = sc); } if (key) [...el.querySelectorAll('[data-a]')].find(x => x.dataset.a === key[0] && x.dataset.v === key[1])?.focus({ preventScroll: true }); }
   const PEND = { gold: 15 }; const pmin = k => PEND[k] || Math.max(4, 30 / FL.GOODS[k].p);
-  function render(force) {
+  function render(force) { if (!S) return;
     if (ui.down && !force || ui.catch) return; const cap = FL.cap('P'), tops = ['holz', 'getreide', 'mehl', 'werkzeug'];
     set('res', $('#res'), [['gold', p().gold], ...tops.map(k => [k, p().g[k]])].map(([k, n]) => `<div data-g="${k}" class="${k !== 'gold' && n >= cap - 1 ? 'full' : ''}" title="${good(k)}">${I(k)}<span>${n >= 100000 ? num(n / 1000) + 'k' : num(Math.floor(n))}</span></div>`).join('') + `<div data-g="mehr" class="mo" aria-label="Alle Waren">${I('speicher')}</div>`);
     const h = (S.t % 1) * 24, se = FL.season(), hh = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0'); $('#day').textContent = `Tag ${Math.min(84, FL.day() + 1)}, ${ui.sp ? Math.floor(h) + ' Uhr' : hh}`; $('#day').title = `Woche ${FL.week()}, ${FL.SEASON[se]}. Eine Runde dauert 84 Tage.`; set('sky', $('#sky'), `<span style="color:${SC[se]}">${I(SI[se])}</span>`);
@@ -252,7 +252,7 @@
     if (!pt.delete(e.pointerId)) return; pinch = 0; fx.classList.remove('drag'); if (drag) { drag = null; render(true); if (moved > 6) return; } if (moved > 6 && vel.length > 1 && !pt.size) { const a = vel[0], b = vel.at(-1), s = (b[0] - a[0]) / 1000; if (s > .01 && e.timeStamp - b[0] < 70) { const k = Math.min(1, 2600 / Math.hypot((b[1] - a[1]) / s, (b[2] - a[2]) / s)); MAP.cam.vx = -(b[1] - a[1]) / s * k; MAP.cam.vy = -(b[2] - a[2]) / s * k; } } vel = []; if (e.type !== 'pointerup' || moved > 6 || ui.modal || ui.catch) return; const [x, z] = MAP.world(e.clientX, e.clientY), i = FL.terAt(x, z);
     if (ui.bm) { if (i === ui.bm.i) [ui.bm.x, ui.bm.z] = snap(x, z); render(true); return; } const b = MAP.cam.z > 1800 && hitB(x, z); if (b) { ui.sel = b[0]; ACT.geb(b[1].id); } else if (i < 0 || i === ui.sel) go('tal'); else ACT.zeig(i); events(); render(true);
   };
-  fx.addEventListener('pointerup', up); fx.addEventListener('pointercancel', up); fx.addEventListener('wheel', e => { e.preventDefault(); MAP.zoom(Math.exp(-e.deltaY * .0013), e.clientX, e.clientY); }, { passive: false }); addEventListener('resize', () => { MAP.size(); render(true); });
+  fx.addEventListener('pointerup', up); fx.addEventListener('pointercancel', up); fx.addEventListener('wheel', e => { e.preventDefault(); MAP.zoom(Math.exp(-e.deltaY * .0013), e.clientX, e.clientY); }, { passive: false }); addEventListener('resize', () => { if (!S) return; MAP.size(); render(true); });
 
   /* ---- Ablauf: Echtzeit, Nachholen, Speichern ---- */
   const save = () => { if (!ui.catch && S) NET.cache(S); };
