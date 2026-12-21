@@ -4,18 +4,19 @@ const NET = (() => {
   let code = null; try { code = localStorage.getItem(CODE); } catch { }
   const q = new URLSearchParams(location.search), TEST = q.has('testwelt'), CACHE = 'talreich-' + (TEST ? 'test' : 'live');
   const st = { seq: 0, test: TEST, admin: false, busy: false, wait: [], ev: [], v: C.v, on: null, last: 0, err: 0 };
+  let name = null;  // Name des eigenen Reichs, kommt vom Server
   let key = null;   // Testschlüssel für automatische Tests (nur Testwelten)
   try { key = sessionStorage.getItem('tr-testkey'); } catch { }
 
   async function call(body) {
     const h = { 'Content-Type': 'application/json', apikey: C.key };
     if (key) h['x-test-key'] = key; else { if (!code) throw Object.assign(new Error('Bitte gib deinen Spielercode ein.'), { login: true }); h['x-spielcode'] = code; }
-    const r = await fetch(C.url + '/functions/v1/spiel', { method: 'POST', headers: h, body: JSON.stringify({ ...body, test: TEST, since: st.seq, tz: -new Date().getTimezoneOffset() }) });
+    const r = await fetch(C.url + '/functions/v1/spiel', { method: 'POST', headers: h, signal: AbortSignal.timeout?.(20000), body: JSON.stringify({ ...body, test: TEST, since: st.seq, tz: -new Date().getTimezoneOffset() }) });
     const j = await r.json().catch(() => ({ error: 'Keine Antwort vom Server.' }));
     if (r.status === 401) { if (!key) forget(); throw Object.assign(new Error(j.error), { login: true }); }
     if (j.error) throw new Error(j.error);
     if (j.v && j.v !== C.v) update(j.v);
-    st.test = j.test; st.admin = j.admin; st.v = j.v; st.last = Date.now(); st.err = 0;
+    st.test = j.test; st.admin = j.admin; if (j.name) name = j.name; st.v = j.v; st.last = Date.now(); st.err = 0;
     for (const x of j.events || []) if (x.n > st.seq) st.ev.push(x.e);
     st.seq = Math.max(st.seq, j.seq || 0);
     return j;
@@ -57,6 +58,7 @@ const NET = (() => {
     if (!key && !code) await login();
     const old = cached(); if (old) st.seq = old.seq || 0;
     let j = await call({ op: 'load' });
+    if (!key && !j.name) await askName(false);
     while (j.more) { progress(j.state); j = await call({ op: 'load' }); }
     return { S: j.state, old: old?.S };
   }
@@ -76,10 +78,26 @@ const NET = (() => {
         const c = $('#lgc').value.replace(/[^A-Za-z0-9]/g, ''); if (c.length !== 16) return msg('Der Spielercode hat 16 Zeichen.');
         busy(true); keep(pretty(c)); try { await call({ op: 'load' }); d.remove(); done(); } catch (e) { forget(); msg(e.login ? 'Diesen Spielercode kennen wir nicht. Bitte prüfe ihn noch einmal.' : (e.message || 'Keine Verbindung zum Server.')); } finally { busy(false); }
       };
-      $('#lgn').onclick = async () => {
-        busy(true); let j; try { const r = await fetch(C.url + '/functions/v1/spiel', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key }, body: JSON.stringify({ op: 'konto' }) }); j = await r.json(); } catch { j = { error: 'Keine Verbindung zum Server.' }; } busy(false);
-        if (!j.code) return msg(j.error || 'Das hat nicht geklappt.');
-        keep(j.code); showCode(j.code, true, () => { d.remove(); done(); });
+      $('#lgn').onclick = () => { d.remove(); askName(true).then(done); };
+    });
+  }
+  // Reichsname: beim neuen Spiel (legt dann das Konto an), für ältere Spielstände ohne Namen und im Menü.
+  const okName = v => { const n = v.replace(/\s+/g, ' ').trim(); return n.length < 3 || n.length > 20 ? 'Der Name braucht 3 bis 20 Zeichen.' : /^[\p{L}][\p{L}\p{M}\p{N} '’.-]*$/u.test(n) ? '' : 'Bitte nur Buchstaben, Zahlen, Leerzeichen und Bindestrich.'; };
+  function askName(first, again) {
+    return new Promise(done => {
+      const d = document.createElement('div'); d.id = 'login';
+      d.innerHTML = `<div class="lg pan"><h1>${first ? 'Dein Reich' : again ? 'Reich umbenennen' : 'Wie heißt dein Reich?'}</h1><p>${first ? 'Wie soll dein Reich heißen? ' : again ? '' : 'Ab jetzt trägt jedes Reich einen Namen. '}Alle im Tal sehen ihn auf der Karte und in der Rangliste.</p><input id="lgname" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="zum Beispiel Falkenrode" value="${again && name ? name.replace(/"/g, '&quot;') : ''}"><p class="hint">3 bis 20 Zeichen</p><button class="bt g w" id="lgok">${first ? 'Weiter' : 'Speichern'}</button>${first || again ? '<button class="lk" id="lgx">Zurück</button>' : ''}<p id="lge" class="dn"></p></div>`;
+      document.body.append(d); const $ = s => d.querySelector(s), msg = t => $('#lge').textContent = t, inp = $('#lgname');
+      inp.focus(); inp.oninput = () => msg(''); inp.onkeydown = e => { if (e.key === 'Enter') $('#lgok').click(); };
+      if ($('#lgx')) $('#lgx').onclick = () => { d.remove(); if (first) login().then(done); else done(); };
+      $('#lgok').onclick = async () => {
+        const n = inp.value.replace(/\s+/g, ' ').trim(), bad = okName(n); if (bad) return msg(bad);
+        d.querySelectorAll('button').forEach(b => b.disabled = true); msg('');
+        let j; try { const h = { 'Content-Type': 'application/json', apikey: C.key }; if (!first) { if (key) h['x-test-key'] = key; else h['x-spielcode'] = code; }
+          const r = await fetch(C.url + '/functions/v1/spiel', { method: 'POST', headers: h, body: JSON.stringify({ op: first ? 'konto' : 'name', name: n }) }); j = await r.json(); } catch { j = { error: 'Keine Verbindung zum Server.' }; }
+        d.querySelectorAll('button').forEach(b => b.disabled = false);
+        if (first) { if (!j.code) return msg(j.error || 'Das hat nicht geklappt.'); keep(j.code); name = n; d.remove(); showCode(j.code, true, done); }
+        else { if (!j.name) return msg(j.error || 'Das hat nicht geklappt.'); name = j.name; d.remove(); done(name); }
       };
     });
   }
@@ -92,5 +110,5 @@ const NET = (() => {
     d.querySelector('#lgo').onclick = () => { d.remove(); then?.(); };
   }
   const logout = () => { forget(); location.reload(); };
-  return { st, start, poll, flush, op, send, cache, cached, logout, showCode: () => code && showCode(code, false), get code() { return code; }, get test() { return st.test; }, get admin() { return st.admin; } };
+  return { st, start, poll, flush, op, send, cache, cached, logout, showCode: () => code && showCode(code, false), get code() { return code; }, get name() { return name; }, rename: () => askName(false, true), get test() { return st.test; }, get admin() { return st.admin; } };
 })();
