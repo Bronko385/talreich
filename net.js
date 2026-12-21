@@ -17,7 +17,7 @@ const NET = (() => {
     if (j.error) throw new Error(j.error);
     if (j.v && j.v !== C.v) update(j.v);
     st.test = j.test; st.admin = j.admin; if (j.name) name = j.name; st.v = j.v; st.last = Date.now(); st.err = 0;
-    for (const x of j.events || []) if (x.n > st.seq) st.ev.push(x.e);
+    for (const x of j.events || []) if (x.n > st.seq && !(body.op === 'act' && NOW.has(x.e.act))) st.ev.push(x.e);
     st.seq = Math.max(st.seq, j.seq || 0);
     return j;
   }
@@ -30,12 +30,14 @@ const NET = (() => {
   const cached = () => { try { const c = JSON.parse(localStorage.getItem(CACHE)); return c && c.S && c.S.ter ? c : null; } catch { return null; } };
 
   // Aktionen: lokal sofort zeigen, dann an den Server. Fehler kommen als Meldung zurück.
+  // Planbare Aktionen zeigen ihre Wirkung (Münzen, Klang) sofort; der Server schickt sie dann nicht noch einmal.
+  const NOW = new Set(['collect', 'build', 'upgrade', 'raze', 'research', 'settle', 'recruit', 'garrison', 'kasse', 'kauf', 'task', 'crew', 'damBuild', 'damUp', 'gate', 'ship', 'work', 'deliver']), realTake = FL.take;
   let depth = 0;
   for (const n of Object.keys(FL.A)) {
     const f = FL.A[n];
-    FL.A[n] = (...a) => { depth++; let r; try { r = f(...a); } finally { depth--; } if (!depth && !(typeof r === 'string' && r)) send({ n, a: a.map(x => x && typeof x === 'object' ? { ...x } : x) }); return r; };
+    FL.A[n] = (...a) => { const top = !depth, fx = top && NOW.has(n); if (fx) realTake(); depth++; let r; try { r = f(...a); } finally { depth--; } if (fx) st.ev.push(...realTake()); if (top && !(typeof r === 'string' && r)) send({ n, a: a.map(x => x && typeof x === 'object' ? { ...x } : x) }); return r; };
   }
-  const realTake = FL.take; FL.take = () => { realTake(); return st.ev.splice(0); };
+  FL.take = () => { realTake(); return st.ev.splice(0); };
 
   let timer = null;
   function send(a) { st.wait.push(a); clearTimeout(timer); timer = setTimeout(flush, 120); }
