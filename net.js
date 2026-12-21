@@ -26,7 +26,7 @@ const NET = (() => {
   let depth = 0;
   for (const n of Object.keys(FL.A)) {
     const f = FL.A[n];
-    FL.A[n] = (...a) => { depth++; let r; try { r = f(...a); } finally { depth--; } if (!depth && typeof r !== 'string') send({ n, a: a.map(x => x && typeof x === 'object' ? { ...x } : x) }); return r; };
+    FL.A[n] = (...a) => { depth++; let r; try { r = f(...a); } finally { depth--; } if (!depth && !(typeof r === 'string' && r)) send({ n, a: a.map(x => x && typeof x === 'object' ? { ...x } : x) }); return r; };
   }
   const realTake = FL.take; FL.take = () => { realTake(); return st.ev.splice(0); };
 
