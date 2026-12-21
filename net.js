@@ -14,10 +14,16 @@ const NET = (() => {
     const j = await r.json().catch(() => ({ error: 'Keine Antwort vom Server.' }));
     if (r.status === 401) { if (!key) forget(); throw Object.assign(new Error(j.error), { login: true }); }
     if (j.error) throw new Error(j.error);
+    if (j.v && j.v !== C.v) update(j.v);
     st.test = j.test; st.admin = j.admin; st.v = j.v; st.last = Date.now(); st.err = 0;
     for (const x of j.events || []) if (x.n > st.seq) st.ev.push(x.e);
     st.seq = Math.max(st.seq, j.seq || 0);
     return j;
+  }
+  // Neue Version auf dem Server: Seite einmal frisch laden (am Zwischenspeicher vorbei).
+  function update(v) {
+    try { const [w, n, t] = (sessionStorage.getItem('tr-update') || '').split('|'); const k = w === v ? +n : 0; if (k >= 3 || Date.now() - (+t || 0) < 6e4) return; sessionStorage.setItem('tr-update', `${v}|${k + 1}|${Date.now()}`); } catch { return; }
+    const u = new URL(location.href); u.searchParams.set('u', Date.now().toString(36)); location.replace(u.href);
   }
   const cache = s => { try { localStorage.setItem(CACHE, JSON.stringify({ S: s, seq: st.seq })); } catch { } };
   const cached = () => { try { const c = JSON.parse(localStorage.getItem(CACHE)); return c && c.S && c.S.ter ? c : null; } catch { return null; } };
