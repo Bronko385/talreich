@@ -220,7 +220,7 @@ h3.cap, .cap { font: 700 11.5px var(--body); letter-spacing: .12em; text-transfo
 .goods .on b, .goods .on small, .tk.on b { color: #fff; }
 .goods button, .chip, .slots button, .tiles button, .need span, .law, .card, .tk { border-radius: 14px; }
 .st { border-radius: 20px; border: 2px solid var(--ink); background: var(--paperhi); } .st button { color: var(--ink); }
-.up, .dn { color: var(--ink); }
+.up, .dn { color: inherit; }
 .gau { box-shadow: none; border: 1.5px solid var(--ink); background: var(--paperhi); } .gau i { background: #3d93b5; }
 .hp div { background: var(--paperhi); }
 details { border-top: 1px solid var(--line); } .tr > svg, .kv svg, .sc b svg { color: #b07d10; }
@@ -290,3 +290,69 @@ details.later summary svg { color: var(--mut); }
   #quest, #all { bottom: 112px; }
   #toasts { top: 18px; right: 16px; }
 }
+
+/* Thema „Laterne mit Glas“ (Beta 0.5.4): Fenster deckend Waldgrün mit Messingrand, Kopf/Leiste/Schilder grünes Rauchglas, Gold = Hauptknopf */
+/* A Laterne: tiefes Waldgrün, Messingrand, goldener Hauptknopf */
+:root{--sf:linear-gradient(#24443f,#1a332f);--sfs:radial-gradient(circle at 50% 30%,#2c524c,#1a332f);--sf2:#ffffff0f;--sf2s:#1a332f;--bd:#d8b765;--bdw:1.5px;--bdi:#d8b76540;--ln:#d8b76533;--tx:#f6edd8;--mt:#b9c4b4;
+--sh:0 3px 0 #0c1a18,0 8px 18px #0000004d;--bsh:0 3px 0 #0c1a18;--pr:linear-gradient(#f2cc6a,#d9a23c);--prt:#2a1a06;--se:#2d5550;--set:#f6edd8;--ac:#f0c468;--act:#2a1a06;--me:#f0c468;--met:#2a1a06;--rk:#f0c468;--rkt:#2a1a06;--icn:#f0c468;--icf:none;--navg:linear-gradient(#0000,#0b161566);--navt:#f6edd8;--navts:0 1px 2px #000;--lk:#f0c468;--bf:none}
+#menuB{color:#2a1a06!important}
+#res [data-g=holz] svg{color:#d9a06a!important}#res [data-g=getreide] svg{color:#e9c46a!important}#res [data-g=mehl] svg{color:#e3c7a0!important}#res [data-g=werkzeug] svg,#res [data-g=stein] svg{color:#b9c6cf!important}#res [data-g=gold] svg{color:#f0c468!important}
+/* Empfehlung: Fenster deckend wie A, Kopf, Leiste, Auftrag und Schilder als grünes Rauchglas */
+#res,#quest,#all,#nav .c,.nm span,.tag,.tic{background:linear-gradient(#24443fcc,#14292599)!important;backdrop-filter:blur(14px) saturate(1.35)!important;-webkit-backdrop-filter:blur(14px) saturate(1.35)!important;border-color:#d8b765b3!important}
+#day{background:#1a332fcc!important;backdrop-filter:blur(14px)}
+/* gemeinsame Abbildung auf Variablen */
+html,body{background:#18272a}
+.pan,#sheet,#box,.to{background:var(--sf)!important;border:var(--bdw) solid var(--bd)!important;box-shadow:var(--sh)!important;color:var(--tx);backdrop-filter:var(--bf);-webkit-backdrop-filter:var(--bf)}
+#res,#quest,#all{background:var(--sf)!important;border:var(--bdw) solid var(--bd)!important;box-shadow:var(--sh)!important;color:var(--tx);backdrop-filter:var(--bf);-webkit-backdrop-filter:var(--bf)}
+#ring{border:var(--bdw) solid var(--bd)!important;background:conic-gradient(var(--ac) calc(var(--p,0)*1%),var(--sf2s) 0)!important}
+#day{background:var(--sfs)!important;border:1px solid var(--bd)!important;color:var(--tx)} #day small{color:var(--mt)}
+#menuB{background:var(--pr)!important;color:var(--prt)!important;border:var(--bdw) solid var(--bd)!important;box-shadow:var(--sh)!important}
+#rank{background:var(--rk)!important;color:var(--rkt)!important;border:1px solid var(--bd)!important}
+#res svg{filter:var(--icf)} #res .mo{border-color:var(--ln)!important;color:var(--tx)} #res .mo svg{color:var(--tx)!important}
+#res .sel{background:var(--ac)!important;color:var(--act)!important}
+#nav::before{background:var(--navg)!important}
+#nav .c{background:var(--sfs)!important;border:var(--bdw) solid var(--bd)!important;box-shadow:var(--sh)!important;backdrop-filter:var(--bf);-webkit-backdrop-filter:var(--bf)}
+#nav .on .c{box-shadow:0 0 0 3px var(--ac),var(--sh)!important}
+#nav .on>span:not(.c){background:var(--ac)!important;color:var(--act)!important;text-shadow:none!important}
+#nav button>span:not(.c){color:var(--navt)!important;text-shadow:var(--navts)!important}
+.hd{border-color:var(--ln)!important} .hd .hi,#quest>svg{background:var(--me)!important;color:var(--met)!important;border:var(--bdw) solid var(--bd)!important}
+#close{background:var(--sf2)!important;border:1px solid var(--bd)!important;color:var(--tx)!important}
+h2,h3,.bn,b{color:inherit} .sm2,p.sub,.row p,.cap,h3.cap,.fl p,.sum small,.empty p,.soon button,details.later summary,.msg time,.tiles small,.goods small,#box p{color:var(--mt)!important}
+.empty b,details.later summary b{color:var(--tx)!important}
+.row,.pl,.sc,.fo,details,.hd{border-color:var(--ln)!important}
+.ic{background:var(--sf2)!important;border:1px solid var(--bdi)!important;color:var(--tx)!important}
+.fl,.sum,.seg,.goods button,.tiles button,.chip,.need span,.law,.card,.tk,.tr,.slots button,.st{background:var(--sf2)!important;border:1px solid var(--bdi)!important;color:var(--tx)}
+.seg .on,.goods .on,.tk.on,.chip.on{background:var(--ac)!important;color:var(--act)!important}
+.goods svg,.tiles svg,.chip svg,.costs svg,.kv svg,.tr>svg{color:var(--icn)!important} .costs{color:var(--tx)!important}
+.bt{background:var(--se)!important;color:var(--set)!important;border:var(--bdw) solid var(--bd)!important;box-shadow:var(--bsh)!important}
+.bt.r,.bt.g{background:var(--pr)!important;color:var(--prt)!important}
+.bt.r .costs,.bt.g .costs{color:var(--prt)!important}
+.bt:disabled{background:none!important;color:var(--mt)!important;border:1.5px dashed var(--bdi)!important;box-shadow:none!important}
+details.later,.soon button{border-color:var(--bdi)!important}
+details.later summary>i{background:var(--sf2)!important;border-color:var(--bdi)!important;color:var(--tx)}
+.sum.lo>span:first-child,.sum i{background:#f2c46b!important;color:#241c14!important;border-color:#241c14!important}
+.sum>span:first-child{background:var(--sf2)!important;border-color:var(--bdi)!important}
+.nm span{background:var(--sf)!important;color:var(--tx)!important;border:1px solid var(--bd)!important;backdrop-filter:var(--bf)} .nm span em{color:var(--mt)!important}
+.tag{background:var(--sf)!important;color:var(--tx)!important;border-color:var(--bd)!important}
+.tic{background:var(--sf)!important;color:var(--tx)!important;border-color:var(--bd)!important}
+.rw{border-color:var(--bd)!important}
+#modal{background:#0000004d!important}
+.bk{color:var(--lk)!important}
+html, body { background: #142826; color: #f6edd8; }
+#res .sel svg { color: #2a1a06 !important; }
+.tag.bad { background: #b2381f !important; color: #fff !important; } .tag.me { background: #f0c468 !important; color: #2a1a06 !important; }
+.tic.rb { background: #b2381f !important; color: #fff !important; }
+#speed { background: #1a332fcc; border: 1px solid #d8b765b3; backdrop-filter: blur(14px); } #speed button { color: #c2cdbd; } #speed button:not(:first-child) { color: #f6edd8; } #speed button.on { background: #f0c468; color: #2a1a06 !important; }
+#load, #catch, #login { background: radial-gradient(circle at 50% 35%, #24443f, #0f201e) !important; color: #f6edd8; } #load h1, #catch h1, #login h1 { color: #f0c468 !important; }
+#login input { background: #ffffff12; border: 1.5px solid #d8b76599; color: #f6edd8; } #login input::placeholder { color: #c2cdbd99; }
+#login .code { background: #ffffff10; color: #f0c468; border-color: #d8b76566; } #login .lk { color: #f6edd8; }
+#load div, #catch div { background: #ffffff14; border-color: #d8b76599; } #load i, #catch i { background: #f0c468; }
+#box h1 { color: #f0c468 !important; } ul.how svg { color: #f0c468; }
+.msg { color: #f6edd8; } .bt:focus-visible, button:focus-visible { outline-color: #f0c468; }
+.gau { background: #ffffff14 !important; border-color: #d8b76566 !important; } .hp div { background: #ffffff14 !important; }
+.ck input { accent-color: #f0c468; }
+:root { color-scheme: dark; --ink: #f6edd8; --mut: #c2cdbd; --gold: #f0c468; }
+.goods .on small, .goods .on b, .tk.on b, .tk.on { color: #2a1a06 !important; } .goods .on svg, .seg .on svg, .tk.on svg { color: #2a1a06 !important; }
+.seg button { color: var(--mut); } .seg .on { color: #2a1a06 !important; }
+.bub { box-shadow: 0 0 0 2px #2a1a06, 0 3px 0 2px #0006, 0 0 16px 5px #ffd56f66; color: #2a1a06; } .bub b { background: #2a1a06; color: #f6edd8; }
+.nm.ort > svg { background: #1a332f !important; color: #f0c468 !important; box-shadow: 0 0 0 1.5px #d8b765 !important; }
