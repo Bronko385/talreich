@@ -261,8 +261,9 @@ details { border-top: 1px solid var(--line); } .tr > svg, .kv svg, .sc b svg { c
 #menuB{color:#2a1a06!important}
 #res [data-g=holz] svg{color:#d9a06a!important}#res [data-g=getreide] svg{color:#e9c46a!important}#res [data-g=mehl] svg{color:#e3c7a0!important}#res [data-g=werkzeug] svg,#res [data-g=stein] svg{color:#b9c6cf!important}#res [data-g=gold] svg{color:#f0c468!important}
 /* Empfehlung: Fenster deckend wie A, Kopf, Leiste, Auftrag und Schilder als grünes Rauchglas */
-#res,#quest,#all,.nm span,.tag,.tic{background:linear-gradient(#24443fcc,#14292599)!important;backdrop-filter:blur(14px) saturate(1.35)!important;-webkit-backdrop-filter:blur(14px) saturate(1.35)!important;border-color:#d8b765b3!important}
-#day{background:#1a332fcc!important;backdrop-filter:blur(14px)}
+/* Kein backdrop-filter über der Karte: die Flächen sind deckend, man sähe ihn nicht, er kostet aber in jedem Bild Rechenzeit */
+#res,#quest,#all,.nm span,.tag,.tic{border-color:#d8b765b3!important}
+#day{background:#1a332fcc!important}
 /* gemeinsame Abbildung auf Variablen */
 html,body{background:#18272a}
 .pan,#sheet,#box,.to{background:var(--sf)!important;border:var(--bdw) solid var(--bd)!important;box-shadow:var(--sh)!important;color:var(--tx);backdrop-filter:var(--bf);-webkit-backdrop-filter:var(--bf)}
@@ -312,7 +313,7 @@ html, body { background: #142826; color: #f6edd8; }
 .bub { box-shadow: 0 0 0 2px #2a1a06, 0 3px 0 2px #0006, 0 0 16px 5px #ffd56f66; color: #2a1a06; } .bub b { background: #2a1a06; color: #f6edd8; }
 .nm.ort > svg { background: #1a332f !important; color: #f0c468 !important; box-shadow: 0 0 0 1.5px #d8b765 !important; }
 #tr{position:absolute;z-index:3;top:calc(60px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px}
-#tr button{flex:1;min-width:0;height:34px;display:flex;align-items:center;gap:6px;padding:0 11px;border-radius:17px;background:#1a332fd9;border:1.5px solid #d8b765;color:#f6edd8;font:600 14px var(--body);backdrop-filter:blur(14px);white-space:nowrap}
+#tr button{flex:1;min-width:0;height:34px;display:flex;align-items:center;gap:6px;padding:0 11px;border-radius:17px;background:#1a332fe8;border:1.5px solid #d8b765;color:#f6edd8;font:600 14px var(--body);white-space:nowrap}
 #tr svg{color:#f0c468;flex:none;font-size:17px}#tr span{overflow:hidden;text-overflow:ellipsis}#tr b{margin-left:auto;color:#f0c468}
 #speed{display:none!important}#sheet{max-height:calc(100% - 206px)!important}.pf{color:#f0c468;font-weight:700}
 @media(min-width:821px){#sheet{max-height:calc((100vh - 110px)/1.1)!important}}
@@ -386,3 +387,4 @@ body.start #ue{display:none}body.start #quest{left:12px!important;bottom:calc(20
 .bl .zwei .bt { font-size: 14px; }
 @media (max-width: 820px) { #toasts { top: calc(106px + env(safe-area-inset-top)); } }
 #quest[hidden], #ue[hidden] { display: none !important; }
+#marks .mk,#marks .mk *{touch-action:none}.mk[data-a]:active>*,#quest:active,#ue:active,#tr button:active,#res>div:active{filter:brightness(1.18)}

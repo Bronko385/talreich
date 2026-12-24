@@ -48,8 +48,9 @@ void main(){
   /* ---- Landschaft mit Dämmen ---- */
   let dams = [], tiles = new Map(), stamp = 0, sea = 0, iceK = 0; const SK = ['f', 's', 'h', 'w'], pre = () => SK[sea] + '/', sp = n => sea === 3 && img[n + 'w'] || img[n];
   const damImg = j => dams[j] && img['dam' + j + (dams[j] === 1 ? 'o' : 'c')];
+  let damK = '', polK = '';   // Bilder nur neu malen und hochladen, wenn sich wirklich etwas geändert hat (jeder Serverstand ruft das auf)
   function setDams(list) {
-    dams = list; stamp++; const c = document.createElement('canvas'), x = c.getContext('2d');
+    const k = sea + '|' + list.join(); if (k === damK) return; damK = k; dams = list; stamp++; const c = document.createElement('canvas'), x = c.getContext('2d');
     c.width = img.day.width; c.height = img.day.height; x.drawImage(img.day, 0, 0); W.damr.forEach(([l, t, w, h], j) => { const i = damImg(j); i && x.drawImage(i, l * c.width, t * c.height, w * c.width, h * c.height); });
     if (gl) put('tD', c); if (!gl) { img.flat = document.createElement('canvas'); img.flat.width = c.width; img.flat.height = c.height; img.flat.getContext('2d').drawImage(c, 0, 0); }
     x.clearRect(0, 0, c.width, c.height); x.drawImage(img.dry, 0, 0); x.globalCompositeOperation = 'destination-out'; W.damr.forEach(([l, t, w, h], j) => { const i = damImg(j); i && x.drawImage(i, l * c.width, t * c.height, w * c.width, h * c.height); }); if (gl) put('tR', c, true);
@@ -57,15 +58,31 @@ void main(){
     c.width = c.height = 0;
   }
   // Scharfe Kacheln werden erst geladen, wenn man nah herangeht
-  function tile(x, y) {
-    const k = x + '' + y; let t = tiles.get(k); if (!t) { t = { i: new Image(), st: -1, u: 0 }; t.i.onload = () => { t.ok = true; }; t.i.src = `img/${pre()}t${k}.webp`; tiles.set(k, t); } t.u = performance.now(); if (!t.ok) return null;
-    if (t.st !== stamp) { const c = document.createElement('canvas'); c.width = 1728; c.height = 1080; const q = c.getContext('2d'); q.drawImage(t.i, 0, 0); W.damr.forEach(([l, o, w, h], j) => { const i = damImg(j); i && q.drawImage(i, (l * 4 - x) * 1728, (o * 6 - y) * 1080, w * 6912, h * 6480); }); gl.activeTexture(gl.TEXTURE0); t.t = t.t || newTex(0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c); t.st = stamp; c.width = c.height = 0; }
-    return t;
+  // Entpacken läuft nebenher, je Bild kommt höchstens eine Kachel auf die Grafikkarte. So ruckelt das Schieben nicht.
+  let frei = 1;
+  function holen(t, src) {
+    if (t.lad) return; t.lad = true; const alt = () => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+    const neu = async () => { if (!window.createImageBitmap) return alt(); try { t.blob = t.blob || await fetch(src).then(r => { if (!r.ok) throw 0; return r.blob(); }); return await createImageBitmap(t.blob); } catch { return alt(); } };
+    neu().then(b => { t.bm = b; t.lad = false; }, () => setTimeout(() => { t.lad = false; }, 2000));
   }
-  function trim() { if (tiles.size <= 9) return; const L = [...tiles].sort((a, b) => a[1].u - b[1].u); while (L.length > 9) { const [k, t] = L.shift(); if (t.t && gl) gl.deleteTexture(t.t); tiles.delete(k); } }
+  function tile(x, y) {
+    const k = x + '' + y; let t = tiles.get(k); if (!t) { t = { st: -1, u: 0 }; tiles.set(k, t); } t.u = bild;
+    if (t.st !== stamp) {
+      if (!t.bm) holen(t, `img/${pre()}t${k}.webp`);
+      else if (frei > 0) {
+        frei--; let c = t.bm; const D = W.damr.map((r, j) => [r, damImg(j)]).filter(([[l, o, w, h], i]) => i && l < (x + 1) / 4 && l + w > x / 4 && o < (y + 1) / 6 && o + h > y / 6);
+        if (D.length) { c = document.createElement('canvas'); c.width = 1728; c.height = 1080; const q = c.getContext('2d'); q.drawImage(t.bm, 0, 0); for (const [[l, o, w, h], i] of D) q.drawImage(i, (l * 4 - x) * 1728, (o * 6 - y) * 1080, w * 6912, h * 6480); }
+        gl.activeTexture(gl.TEXTURE0); t.t = t.t || newTex(0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c); t.st = stamp; if (D.length) c.width = c.height = 0; t.bm.close?.(); t.bm = null;
+      }
+    }
+    return t.t ? t : null;
+  }
+  let bild = 0;   // laufende Bildnummer; gerade sichtbare Kacheln werden nie weggeworfen
+  function trim() { if (tiles.size <= 9) return; const L = [...tiles].filter(e => e[1].u !== bild).sort((a, b) => a[1].u - b[1].u); while (tiles.size > 9 && L.length) { const [k, t] = L.shift(); if (t.t && gl) gl.deleteTexture(t.t); t.bm?.close?.(); tiles.delete(k); } }
   /* ---- Besitzfarben und Grenzen ---- */
   let pol = null;
   function setOwners(ter) {
+    const k = ter.map(t => (t.o || '') + (t.shut ? 1 : 0)).join(); if (k === polK) return; polK = k;
     pol = pol || document.createElement('canvas'); pol.width = 1728; pol.height = 1620; const x = pol.getContext('2d'), P = i => W.ter[i].poly.map(([u, v]) => [u * 1728, v * 1620]); x.lineJoin = x.lineCap = 'round';
     const pathOf = p => { x.beginPath(); p.forEach(([a, b], n) => n ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
     W.ter.forEach((t, i) => { const p = P(i); pathOf(p); if (ter[i].shut) { x.fillStyle = 'rgba(214,222,226,.62)'; x.fill(); } if (!ter[i].o) { x.strokeStyle = 'rgba(255,246,214,.34)'; x.lineWidth = 1.8; x.setLineDash([7, 8]); x.stroke(); x.setLineDash([]); } });
@@ -83,7 +100,7 @@ void main(){
   async function load(prog, s = 0) {
     sea = s; let n = 0; const K = ['bld', 'bl2', 'hb2', 'ort', 'mov', 'mask', ...[0, 1, 2, 3, 4].map(j => 'dam' + j + 'm')], T = K.length + 13 + (s === 3 ? 4 : 0), tick = () => prog(++n / T);
     const R = await Promise.all([...K.map(k => one(k, k + '.webp')), one('flow', 'flow.png')].map(p => p.then(x => { tick(); return x; }))), Z = await seaSet(s, tick); for (const [k, i] of [...R, ...Z]) img[k] = i; try { initGL(); } catch (e) { console.error(e); gl = null; }
-    gl$.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; }); gl$.addEventListener('webglcontextrestored', () => { tiles.clear(); initGL(); setDams(dams); setOwners(lastTer); });
+    gl$.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; }); gl$.addEventListener('webglcontextrestored', () => { tiles.clear(); damK = polK = ''; initGL(); setDams(dams); setOwners(lastTer); });
   }
   let lastTer = [];
   // Auch ganz herausgezoomt bleibt in beide Richtungen Land zum Verschieben
@@ -135,8 +152,10 @@ void main(){
     clampCam(); if (shake > 0) shake -= dt; const sx = shake > 0 ? Math.sin(now * 60) * shake * 5 : 0, T = still ? 0 : now;
     if (gl) {
       gl.viewport(0, 0, gl$.width, gl$.height); gl.uniform2f(U.uR, gl$.width, gl$.height); gl.uniform3f(U.uC, cam.x + sx / cam.z, cam.y, cam.z * dpr); gl.uniform1f(U.uT, T % 600); gl.uniform1f(U.uN, N); gl.uniform1f(U.uD, dusk); gl.uniform1f(U.uS, V.build ? .55 : 1); gl.uniform1f(U.uI, iceK); gl.uniform1fv(U.uW, lvl);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.tD); gl.uniform4f(U.uL, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (cam.z * dpr > 3300) { gl.enable(gl.SCISSOR_TEST); const [a, b] = inv(0, 0), [c, d] = inv(vw, vh); for (let y = Math.max(0, Math.floor(b * 6)); y <= Math.min(5, Math.floor(d * 6)); y++) for (let x = Math.max(0, Math.floor(a * 4)); x <= Math.min(3, Math.floor(c * 4)); x++) { const t = tile(x, y); if (!t) continue; const p = scr([x / 4, y / 6]), q = scr([(x + 1) / 4, (y + 1) / 6]), l = Math.round((p[0] - sx) * dpr), r = Math.round((q[0] - sx) * dpr), o = Math.round(p[1] * dpr), u = Math.round(q[1] * dpr); gl.scissor(l, gl$.height - u, r - l, u - o); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform4f(U.uL, x / 4, y / 6, .25, 1 / 6); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.disable(gl.SCISSOR_TEST); trim(); }
+      const nah = cam.z * dpr > 3300, K = [], [a, b] = inv(0, 0), [c, d] = inv(vw, vh); let voll = nah && !(shake > 0) && a >= 0 && b >= 0 && c <= 1 && d <= 1; bild++; frei = 1;
+      if (nah) { for (let y = Math.max(0, Math.floor(b * 6)); y <= Math.min(5, Math.floor(d * 6)); y++) for (let x = Math.max(0, Math.floor(a * 4)); x <= Math.min(3, Math.floor(c * 4)); x++) { const t = tile(x, y); if (t) K.push([t, x, y]); else voll = false; } trim(); }
+      if (!voll) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.tD); gl.uniform4f(U.uL, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); }   // unter lauter scharfen Kacheln wäre die grobe Karte doppelte Arbeit
+      if (K.length) { gl.enable(gl.SCISSOR_TEST); for (const [t, x, y] of K) { const p = scr([x / 4, y / 6]), q = scr([(x + 1) / 4, (y + 1) / 6]), l = Math.round((p[0] - sx) * dpr), r = Math.round((q[0] - sx) * dpr), o = Math.round(p[1] * dpr), u = Math.round(q[1] * dpr); gl.scissor(l, gl$.height - u, r - l, u - o); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform4f(U.uL, x / 4, y / 6, .25, 1 / 6); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.disable(gl.SCISSOR_TEST); }
     }
     c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.clearRect(0, 0, vw, vh);
     if (!gl && img.flat) { const [x, y] = scr([0, 0]); c2.drawImage(img.flat, x, y, cam.z, cam.z * ASP); c2.globalAlpha = .5; c2.drawImage(pol, x, y, cam.z, cam.z * ASP); c2.globalAlpha = 1; }

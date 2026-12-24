@@ -40,7 +40,7 @@ const NET = (() => {
   FL.take = () => { realTake(); return st.ev.splice(0); };
 
   let timer = null;
-  function send(a) { st.wait.push(a); clearTimeout(timer); timer = setTimeout(flush, 120); }
+  function send(a) { st.wait.push(a); clearTimeout(timer); timer = setTimeout(flush, 20); }
   // Warten schon neue Aktionen, wäre dieser Stand veraltet (Getanes käme kurz zurück). Die nächste Antwort bringt den richtigen.
   const zeig = s => { if (!st.wait.length) st.on?.state(s); };
   async function flush() {
