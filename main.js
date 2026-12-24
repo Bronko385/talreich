@@ -249,15 +249,19 @@
   const HN = k => k === 'P' && NET.name || FL.NAME[k];   // Reichsname des Spielers, sonst Name des Hauses
   /* ---- Schilder auf der Karte ---- */
   const marks = new Map();
+  // Beim Schieben wandert nur diese eine Tafel, die Schilder darauf bleiben liegen. Einzeln verschoben kosteten sie das iPhone spürbar Bilder.
+  const tafel = document.createElement('div'); tafel.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;will-change:transform'; $('#marks').append(tafel);
+  let anker = { x: 0, y: 0, z: 0 }, ox = 0, oy = 0;
+  function tafelLage() { const c = MAP.cam; if (c.z !== anker.z) anker = { x: c.x, y: c.y, z: c.z }; ox = (anker.x - c.x) * c.z; oy = (anker.y - c.y) * c.z * MAP.ASP; const t = `translate(${ox.toFixed(2)}px,${oy.toFixed(2)}px)`; if (tafel.t !== t) tafel.style.transform = tafel.t = t; }
   // at: Kartenpunkt oder Funktion (für Bewegtes). Der Inhalt wird zehnmal je Sekunde geprüft, die Lage in jedem Bild.
   function mark(id, at, html, act, val, label) {
-    let m = marks.get(id); if (!m) { const el = document.createElement(act ? 'button' : 'div'); el.className = 'mk'; if (act) { el.dataset.a = act; el.dataset.v = val; } $('#marks').append(el); m = { el, dx: 0, dy: 0 }; marks.set(id, m); }
+    let m = marks.get(id); if (!m) { const el = document.createElement(act ? 'button' : 'div'); el.className = 'mk'; if (act) { el.dataset.a = act; el.dataset.v = val; } tafel.append(el); m = { el, dx: 0, dy: 0 }; marks.set(id, m); }
     if (m.h !== html) { m.el.innerHTML = html; m.h = html; m.c = m.el.firstElementChild; m.c.style.translate = ''; m.dx = m.dy = 0; m.kl = m.box = m.w = null; m.rand = /^B[OU]/.test(id); if (label) m.el.setAttribute('aria-label', label); } m.on = true; m.at = at; lage(m);
   }
   function lage(m) {
     let [x, y] = MAP.scr(typeof m.at === 'function' ? m.at() : m.at); m.vis = x > -60 && x < MAP.vw + 60 && y > (MAP.wide ? 20 : 128) && y < MAP.vh - (MAP.wide ? 0 : 96);
     if (m.rand && m.vis) { m.w ??= m.c.offsetWidth / 2 + 8; x = Math.max(m.w, Math.min(MAP.vw - m.w, x)); } m.x = x; m.y = y;
-    const t = m.vis ? `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)` : 'translate(-999px,-999px)'; if (m.t !== t) m.el.style.transform = m.t = t;
+    const t = m.vis ? `translate(${(x - ox).toFixed(1)}px,${(y - oy).toFixed(1)}px)` : 'translate(-9999px,-9999px)'; if (m.t !== t) m.el.style.transform = m.t = t;
   }
   // Größen werden nur gemessen, wenn sich ein Schild ändert. Danach ist das Entzerren reines Rechnen, ohne den Browser neu umbrechen zu lassen.
   const RANG = [['.an,.bl,.pf3,.tw,.pl3,.ha,.ub', 9], ['.nm', 0], ['.bub', 1], ['.bz', 2], ['.gl', 3]];
@@ -275,9 +279,10 @@
       for (kl = 0; kl < m.box.length && !ok; kl++) { const b = m.box[kl]; for (d of fest ? [WEG[0]] : WEG) { const q = { x: m.x + b.x + d[0] - 2, y: m.y + b.y + d[1] - 2, w: b.w + 4, h: b.h + 4 }; if (fest || !hit(q)) { R.push(q); ok = 1; break; } } } kl--; if (!ok) d = WEG[0];
       if (m.p === 3 && m.kl !== kl) { m.kl = kl; m.c.classList.toggle('kl', !!kl); } if (m.dx !== d[0] || m.dy !== d[1]) { [m.dx, m.dy] = d; m.c.style.translate = `${d[0]}px ${d[1]}px`; } } }
   let markT = 0, markZ = 0;
-  function schilder() {
+  function schilder(zieht) {
+    tafelLage();
     const dru = ui.down && !(moved > 6);   // Finger liegt auf einem Knopf: nichts austauschen, sonst geht der Tipp verloren
-    if (!dru && (jetzt - markT > .1 || jetzt < markT || Math.abs(MAP.cam.z / markZ - 1) > .04)) { markT = jetzt; markZ = MAP.cam.z; drawMarks(); } else for (const m of marks.values()) lage(m);
+    if (!dru && (jetzt - markT > (zieht ? .25 : .1) || jetzt < markT || Math.abs(MAP.cam.z / markZ - 1) > .04)) { markT = jetzt; markZ = MAP.cam.z; drawMarks(); } else for (const m of marks.values()) lage(m);
     for (const [k, e] of marks) if (k.startsWith('pf')) e.c.style.translate = `0 ${(-7 * Math.abs(Math.sin(jetzt * 4))).toFixed(1)}px`;
   }
   const RC = [1, 2].map(r => { const L = W.ter.filter((t, i) => FL.REG[i] === r); return r === 1 ? [-14, -116] : [-8, 50]; });
@@ -424,9 +429,17 @@
     ui.catch = 0; el.hidden = true; report(from, deputy); render(true);
   }
   let t0 = 0, tick = 0, sv = 0;
+  // Flüssigkeit beim Schieben: Mittelwerte gehen mit dem nächsten Abruf zum Server (nur Zahlen). Kommt das Gerät nicht nach, wird die Karte etwas gröber gemalt, aber nur, wenn das wirklich hilft.
+  let kx = 0, ky = 0, war = false, M = null, probe = null; const leer = () => ({ n: 0, ms: 0, lang: 0, sehr: 0, karte: 0, schild: 0 });
+  function messe(zieht, ms, karte, schild) {
+    if (!zieht || ms > 400 || document.hidden) return; for (const m of [M ??= leer(), probe ??= leer()]) { m.n++; m.ms += ms; m.lang += ms > 20; m.sehr += ms > 40; m.karte += karte; m.schild += schild; }
+    if (probe.n >= 90) { const t = probe.ms / probe.n; probe = null; if (stufe.fest) return; if (stufe.vor && t > stufe.vor * .88) { MAP.grob = stufe.alt; stufe.fest = true; } else if (t > 21 && MAP.grob > .7) { stufe.vor = t; stufe.alt = MAP.grob; MAP.grob = MAP.grob === 1 ? .82 : .68; } else stufe.fest = MAP.grob < 1; }
+  }
+  const stufe = { vor: 0, alt: 1, fest: false };
+  NET.st.mess = () => { if (!M || M.n < 20) return; const m = M, r = v => Math.round(v / m.n * 10) / 10; M = null; return { n: m.n, ms: r(m.ms), lang: Math.round(m.lang / m.n * 100), sehr: Math.round(m.sehr / m.n * 100), karte: r(m.karte), schild: r(m.schild), grob: MAP.grob, gpu: +MAP.gpu, z: Math.round(MAP.cam.z) }; };
   function frame(ts) {
     requestAnimationFrame(frame); const raw = (ts - t0) / 1000 || 0, dt = Math.min(.1, raw); t0 = ts; if (ui.catch) return;
-    sv += dt; if (sv > (NET.test && ui.sp ? 2 : 15)) { sv = 0; if (!document.hidden) NET.poll(); } MAP.draw(S, dt, ts / 1000, { sel: ui.sel, moor: ui.moor, dock: ufer() }); jetzt = ts / 1000; schilder(); tick += dt; if (tick > .25) { tick = 0; render(); }
+    sv += dt; if (sv > (NET.test && ui.sp ? 2 : 15)) { sv = 0; if (!document.hidden) NET.poll(); } const a = performance.now(); MAP.draw(S, dt, ts / 1000, { sel: ui.sel, moor: ui.moor, dock: ufer() }); const b = performance.now(); jetzt = ts / 1000; const zieht = MAP.cam.x !== kx || MAP.cam.y !== ky; kx = MAP.cam.x; ky = MAP.cam.y; schilder(zieht); messe(zieht && war, raw * 1000, b - a, performance.now() - b); war = zieht; tick += dt; if (tick > .25) { tick = 0; render(); }
   }
   async function boot() {
     const el = $('#catch'), bar = s => { el.hidden = false; el.querySelector('b').textContent = 'Dein Tal holt auf'; el.querySelector('span').textContent = `Tag ${Math.min(84, Math.floor(s.t) + 1)}`; };
