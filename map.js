@@ -114,6 +114,19 @@ void main(){
   let rain = 0, flash = 0, shake = 0, acc = 0, spin = 0; const lvl = Array(13).fill(1);
 
   /* ---- Bild zeichnen. V: Ansicht (Auswahl, Bauplan) ---- */
+  // Boote und Karren brauchen Stunden bis ans Meer. Damit man sie fahren sieht, pendeln sie in sichtbarem Tempo zwischen Ort und Küste.
+  // Neue Fahrten legen am Ufer ab, kurz vor der echten Ankunft geht es heim. Festsitzende Boote stehen an ihrem wirklichen Platz.
+  const fahrt = new Map(), TEMPO = 2.4;
+  function reise(b, P, dt, dock) {
+    const T_ = L_(P).at(-1), wahr = (b.back ? 1 - b.p : b.p) * T_; if (b.stuck) { fahrt.delete(b.id); return [wahr, b.back ? -1 : 1]; }
+    let f = fahrt.get(b.id); if (!f) {
+      let a = 0; if (dock) { let m = 1e9; for (let x = 0; x < T_ * .4; x += .5) { const q = at(P, x), e = Math.hypot(q[0] - dock[0], q[1] - dock[1]); if (e < m) m = e, a = x; } }
+      const neu = !b.back && b.p < .02; fahrt.set(b.id, f = { a, d: neu ? a : a + (T_ - a) * (.1 + b.id * .37 % .8), g: neu || b.id % 2 ? 1 : -1 }); }
+    const rest = (1 - b.p) * (b.land ? .14 : .09) * 86400; if (b.back && rest < (f.d - f.a) / TEMPO + 20) f.g = -1;
+    f.d += f.g * TEMPO * Math.min(dt, .1); const heim = b.back && rest < 40, u = heim ? f.a : f.a + Math.min(8, (T_ - f.a) * .2);
+    if (f.d >= T_) { f.d = T_; f.g = -1; } else if (f.g < 0 && f.d <= u) { if (heim) f.d = u; else f.g = 1; }
+    return [f.d, f.g];
+  }
   function draw(S, dt, now, V) {
     const h = (S.t % 1) * 24, N = 1 - Math.min(1, Math.max(0, Math.min((h - 5.2) / 1.6, (21.8 - h) / 1.6))), dusk = Math.max(0, 1 - Math.abs(h - 6.6) / 1.6, 1 - Math.abs(h - 20) / 2) * .8;
     iceK += ((FL.ice() && sea === 3 ? 1 : 0) - iceK) * Math.min(1, dt * 2); for (let i = 0; i < 12; i++) lvl[i] += (S.lvl[i] - lvl[i]) * Math.min(1, dt * 3);
@@ -130,8 +143,9 @@ void main(){
     const s = px(), day = 1 - N, items = [], torch = [], glows = [];
     // Boote
     if (V.moor) { const [mx, mz] = V.moor, [a, c] = scr(uv(mx, mz, .6)); c2.fillStyle = 'rgba(8,30,36,.30)'; c2.beginPath(); c2.ellipse(a, c + .1 * s, 2.2 * s, .9 * s, 0, 0, 7); c2.fill(); sprite('mov', 1, IDX.P, mx, mz, UM, { y: .6, k: 1, dy: Math.sin(now * 2) * .05 * s }); }
+    for (const k of fahrt.keys()) if (!S.boats.some(b => b.id === k)) fahrt.delete(k);
     for (const b of S.boats) {
-      if (b.land || !b.r || iceK > .5) continue; const P = riverLine(b.r), T_ = L_(P).at(-1), t = b.back ? 1 - b.p : b.p, q = at(P, t * T_), g = b.back ? -1 : 1, l = Math.hypot(q[2], q[3]) || 1, o = b.back ? -.75 : .6, x = q[0] - q[3] / l * o, z = q[1] + q[2] / l * o; b.pos = [x, z]; const [a, c] = scr(uv(x, z, .6)); if (onS(a, c, 80)) { c2.fillStyle = 'rgba(8,30,36,.30)'; c2.beginPath(); c2.ellipse(a, c + .1 * s, 2 * s, .8 * s, 0, 0, 7); c2.fill(); sprite('mov', head(q[2] * g, q[3] * g), IDX[b.who], x, z, UM, { y: .6, k: .82, dy: b.stuck ? .1 * s : Math.sin(now * 2 + b.id) * .05 * s }); }
+      if (b.land || !b.r || iceK > .5) continue; const P = riverLine(b.r), [d, g] = reise(b, P, dt, b.who === 'P' && V.dock), q = at(P, d), l = Math.hypot(q[2], q[3]) || 1, o = g < 0 ? -.75 : .6, x = q[0] - q[3] / l * o, z = q[1] + q[2] / l * o; b.pos = [x, z]; const [a, c] = scr(uv(x, z, .6)); if (onS(a, c, 80)) { c2.fillStyle = 'rgba(8,30,36,.30)'; c2.beginPath(); c2.ellipse(a, c + .1 * s, 2 * s, .8 * s, 0, 0, 7); c2.fill(); sprite('mov', head(q[2] * g, q[3] * g), IDX[b.who], x, z, UM, { y: .6, k: .82, dy: b.stuck ? .1 * s : Math.sin(now * 2 + b.id) * .05 * s }); }
     }
     // Auswahl
     if (V.sel >= 0) { const p = W.ter[V.sel].poly; c2.beginPath(); p.forEach((q, n) => { const [a, b] = scr(q); n ? c2.lineTo(a, b) : c2.moveTo(a, b); }); c2.closePath(); { c2.fillStyle = `rgba(255,243,176,${.10 + .05 * Math.sin(now * 3)})`; c2.fill(); } c2.lineJoin = 'round'; c2.strokeStyle = 'rgba(42,28,16,.85)'; c2.lineWidth = 6; c2.stroke(); c2.strokeStyle = '#ffe9a0'; c2.lineWidth = 3; c2.stroke(); }
@@ -149,7 +163,7 @@ void main(){
     const man = (x, z, col, k = 1, ph = 0) => { const [a, b] = scr(uv(x, z)); if (!onS(a, b, 30)) return; shadow(a, b, .34 * k * s, .15 * k * s); sprite('mov', col, 6, x, z, UM, { k, dy: ph ? -Math.abs(Math.sin(ph)) * .14 * s : 0 }); };
     // Karren zwischen eigenen Gebieten
     for (const k in W.road) { const [a, b] = k.split('-').map(Number), o = S.ter[a].o; if (!o || o !== S.ter[b].o || day < .25) continue; const P = W.road[k], T_ = L_(P).at(-1), f = (now * 1.1 / T_ + (a * 7 + b * 3) % 10 / 10) % 2, g = f > 1 ? 2 - f : f, q = at(P, g * T_), e = f > 1 ? -1 : 1; items.push([q[1], () => sprite('mov', head(q[2] * e, q[3] * e), 5, q[0], q[1], UM, { k: .72 })]); }
-    for (const b of S.boats) if (b.land && b.who === 'P') { const P = landLine(0), T_ = L_(P).at(-1), t = b.back ? 1 - b.p : b.p, q = at(P, t * T_), e = b.back ? -1 : 1; b.pos = [q[0], q[1]]; items.push([q[1], () => sprite('mov', head(q[2] * e, q[3] * e), 5, q[0], q[1], UM, { k: .95 })]); }
+    for (const b of S.boats) if (b.land && b.who === 'P') { const P = landLine(0), [d, e] = reise(b, P, dt), q = at(P, d); b.pos = [q[0], q[1]]; items.push([q[1], () => sprite('mov', head(q[2] * e, q[3] * e), 5, q[0], q[1], UM, { k: .95 })]); }
     // Truppen
     for (const m of S.march) {
       const P = m.L, T_ = L_(P).at(-1), d = (m.back ? 1 - m.p : m.p) * T_, all = FL.sum(m.u) + (m.help || 0), n = Math.max(3, Math.min(27, Math.round(all * .5))), sN = Math.round(n * (all - m.u.m) / Math.max(1, all)), c = IDX[m.who]; const q0 = at(P, d); m.pos = [q0[0], q0[1]];
