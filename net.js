@@ -41,17 +41,19 @@ const NET = (() => {
 
   let timer = null;
   function send(a) { st.wait.push(a); clearTimeout(timer); timer = setTimeout(flush, 120); }
+  // Warten schon neue Aktionen, wäre dieser Stand veraltet (Getanes käme kurz zurück). Die nächste Antwort bringt den richtigen.
+  const zeig = s => { if (!st.wait.length) st.on?.state(s); };
   async function flush() {
     if (st.busy || !st.wait.length) return; st.busy = true; const acts = st.wait.splice(0, 20);
-    try { let j = await call({ op: 'act', acts }); while (j.busy) { j = await call({ op: 'load' }); if (!j.more) j = await call({ op: 'act', acts }); } (j.res || []).forEach(m => m && st.on?.msg(m)); st.on?.state(j.state); }
+    try { let j = await call({ op: 'act', acts }); while (j.busy) { j = await call({ op: 'load' }); if (!j.more) j = await call({ op: 'act', acts }); } (j.res || []).forEach(m => m && st.on?.msg(m)); zeig(j.state); }
     catch (e) { st.on?.msg(e.message || 'Keine Verbindung zum Server.'); poll(); }
     finally { st.busy = false; if (st.wait.length) flush(); }
   }
   async function poll() {
     if (st.busy || st.wait.length) return; st.busy = true;
-    try { let j = await call({ op: 'load' }); while (j.more) j = await call({ op: 'load' }); st.on?.state(j.state); }
+    try { let j = await call({ op: 'load' }); while (j.more) j = await call({ op: 'load' }); zeig(j.state); }
     catch (e) { if (e.login) location.reload(); else if (++st.err === 3) st.on?.msg('Keine Verbindung zum Server. Ich versuche es weiter.'); }
-    finally { st.busy = false; }
+    finally { st.busy = false; if (st.wait.length) flush(); }
   }
   async function op(o, x, prog) { while (st.busy) await new Promise(r => setTimeout(r, 100)); st.busy = true; try { let j = await call({ op: o, ...x }); while (j.more) { prog?.(j.state); j = await call({ op: 'load' }); } st.on?.state(j.state); } catch (e) { st.on?.msg(e.message); } finally { st.busy = false; } }
 

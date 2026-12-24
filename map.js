@@ -129,12 +129,12 @@ void main(){
     if (!gl && img.flat) { const [x, y] = scr([0, 0]); c2.drawImage(img.flat, x, y, cam.z, cam.z * ASP); c2.globalAlpha = .5; c2.drawImage(pol, x, y, cam.z, cam.z * ASP); c2.globalAlpha = 1; }
     const s = px(), day = 1 - N, items = [], torch = [], glows = [];
     // Boote
+    if (V.moor) { const [mx, mz] = V.moor, [a, c] = scr(uv(mx, mz, .6)); c2.fillStyle = 'rgba(8,30,36,.30)'; c2.beginPath(); c2.ellipse(a, c + .1 * s, 2.2 * s, .9 * s, 0, 0, 7); c2.fill(); sprite('mov', 1, IDX.P, mx, mz, UM, { y: .6, k: 1, dy: Math.sin(now * 2) * .05 * s }); }
     for (const b of S.boats) {
       if (b.land || !b.r || iceK > .5) continue; const P = riverLine(b.r), T_ = L_(P).at(-1), t = b.back ? 1 - b.p : b.p, q = at(P, t * T_), g = b.back ? -1 : 1, l = Math.hypot(q[2], q[3]) || 1, o = b.back ? -.75 : .6, x = q[0] - q[3] / l * o, z = q[1] + q[2] / l * o; b.pos = [x, z]; const [a, c] = scr(uv(x, z, .6)); if (onS(a, c, 80)) { c2.fillStyle = 'rgba(8,30,36,.30)'; c2.beginPath(); c2.ellipse(a, c + .1 * s, 2 * s, .8 * s, 0, 0, 7); c2.fill(); sprite('mov', head(q[2] * g, q[3] * g), IDX[b.who], x, z, UM, { y: .6, k: .82, dy: b.stuck ? .1 * s : Math.sin(now * 2 + b.id) * .05 * s }); }
     }
     // Auswahl
-    if (V.sel >= 0) { const p = W.ter[V.sel].poly; c2.beginPath(); p.forEach((q, n) => { const [a, b] = scr(q); n ? c2.lineTo(a, b) : c2.moveTo(a, b); }); c2.closePath(); if (!V.build) { c2.fillStyle = `rgba(255,243,176,${.10 + .05 * Math.sin(now * 3)})`; c2.fill(); } c2.lineJoin = 'round'; c2.strokeStyle = 'rgba(42,28,16,.85)'; c2.lineWidth = 6; c2.stroke(); c2.strokeStyle = '#ffe9a0'; c2.lineWidth = 3; c2.stroke(); }
-    if (V.build) { const B = V.build; for (const [x, z] of B.spots) { const dx = x - B.x, dz = z - B.z, r = Math.hypot(dx, dz); if (r > 13) continue; const a = scr(uv(x - .42, z - .42)), b = scr(uv(x + .42, z + .42)); c2.fillStyle = `rgba(150,255,170,${.5 * (1 - r / 14)})`; c2.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); } }
+    if (V.sel >= 0) { const p = W.ter[V.sel].poly; c2.beginPath(); p.forEach((q, n) => { const [a, b] = scr(q); n ? c2.lineTo(a, b) : c2.moveTo(a, b); }); c2.closePath(); { c2.fillStyle = `rgba(255,243,176,${.10 + .05 * Math.sin(now * 3)})`; c2.fill(); } c2.lineJoin = 'round'; c2.strokeStyle = 'rgba(42,28,16,.85)'; c2.lineWidth = 6; c2.stroke(); c2.strokeStyle = '#ffe9a0'; c2.lineWidth = 3; c2.stroke(); }
     // Gebäude und Orte
     S.ter.forEach((t, i) => {
       const w = W.ter[i]; if (i < 5) { items.push([w.z + 2.8, () => sprite('hb2', IDX[t.o] ?? i, S.pl[FL.ALL[i]].city - 1, w.x, w.z, UH)]); glows.push([w.x, w.z, 4.4, t.o]); } else { const O = FL.ORT.findIndex(q => FL.ORTE[q.k] === i), camp = FL.raub(i); if (O >= 0) items.push([w.z + 1, () => sprite('ort', O % 4, Math.floor(O / 4), w.x, w.z, UO)]); else if (camp) { items.push([w.z + 1, () => sprite('ort', 0, 2, w.x, w.z, UO)]); glows.push([w.x, w.z + 1.6, 3.4, 1]); } if (t.o) items.push([w.z + 1.1, () => flag(w.x + (O >= 0 ? 4 : 0), w.z + (O >= 0 ? 1.6 : 0), t.o, 4.2, now)]); if (O === 3) glows.push([w.x, w.z - 8, 6, 1]); }
@@ -156,7 +156,6 @@ void main(){
       for (let i = 0; i < n; i++) { const r = Math.floor(i / 3), e = i % 3 - 1, dd = d - (m.back ? -1 : 1) * r * .95; if (dd < 0 || dd > T_) continue; const q = at(P, dd), l = Math.hypot(q[2], q[3]) || 1, x = q[0] - q[3] / l * e * .75, z = q[1] + q[2] / l * e * .75; items.push([z, () => man(x, z, i < sN ? 5 + c : c, 1.1, now * 11 + i * 2)]); if (i % 6 === 1) torch.push([x, z]); }
       items.push([q0[1] + .01, () => flag(q0[0] + .6, q0[1], m.who, 4, now)]);
     }
-    if (V.build) { const B = V.build; items.push([B.z + 1.2, () => ghost('P', B.k, B.r, B.x, B.z, B.ok)]); }
     items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
     // Rauch
     acc += dt; if (acc > .3 && !still && cam.z > 1100) { acc = 0; S.ter.forEach((t, i) => { if (!t.o) return; if (i < 5 && Math.random() < .6) puff(W.ter[i].x + 1.5, W.ter[i].z - 1.5, 5.5, { a: .32 }); for (const b of t.b) if (b.l && b.k === 'schmiede') puff(b.x - .9, b.z - .8, 4.4, { c: '150,142,138', a: .55 }); }); S.dams.forEach((d, j) => { if (d.o && !d.end && d.open) { const D = W.dams[j]; puff(D.x + Math.sin(D.ro) * 3 + Math.random() * 2 - 1, D.z + Math.cos(D.ro) * 3, .2, { c: '242,250,250', a: .4, l: 1.3, r: .6, vx: 0, vy: -.0009 }); } }); }

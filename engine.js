@@ -40,7 +40,7 @@ const FL = (() => {
     turm: { n: 'Wachturm', g: 'Verteidigung', c: c3(70, 35, 2), hx: 1.5, hz: 1.4, d: 'Stärkt die Verteidigung des Gebiets um 15 % je Stufe. Späher verraten Taktiken.' },
     burg: { n: 'Burg', g: 'Verteidigung', w: 9, c: c3(400, 150, 20, { eisen: 25 }), hx: 2.7, hz: 2.2, d: 'Mauern für das ganze Gebiet: 35 % mehr Verteidigung je Stufe. Im Winter unverzichtbar.' },
   };
-  const BK = Object.keys(B), DAMC = c3(260, 110, 10), MAXL = 10, BT = [.17, .75, 2, 4, 6, 9, 12, 16, 22, 30].map(h => h / 24), GROW = 1.62;
+  const BK = Object.keys(B), DAMC = c3(260, 110, 10), MAXL = 10, BT = [.17, .75, 2, 4, 6, 9, 12, 16, 22, 30].map(h => h / 24), GROW = 1.55;
   const U = {
     m: { n: 'Miliz', c: { gold: 15, werkzeug: 1 }, eat: .25, a: 1, v: 1.4, d: 'Günstig, stark in der Verteidigung' },
     s: { n: 'Söldner', c: { gold: 46, werkzeug: 2 }, eat: .5, a: 2.6, v: 2.6, d: 'Teuer, stark in beidem' },
@@ -52,7 +52,7 @@ const FL = (() => {
   const UK = Object.keys(U), TAC = ['Sturm', 'Flanke', 'Halten'];
   const FO = {
     w: ['Wasser', [['Bewässerung', 'Felder liefern 20 % mehr.'], ['Bessere Wasserräder', 'Mühlen, Brauereien und Hammerwerke liefern 20 % mehr.'], ['Dammbau', 'Dämme kosten 30 % weniger.'], ['Kanäle', 'In deinen Gebieten fällt das Wasser nie unter 35 %.'], ['Pegelwarte', 'Du siehst eine Woche voraus, wie viel Wasser kommt.'], ['Schleusen', 'Deine Boote sitzen nie mehr fest.'], ['Fischzucht', 'Fischer liefern 50 % mehr, auch im Winter.'], ['Stauseen', 'Jeder deiner Dämme bringt 60 Gold am Tag.']]],
-    h: ['Handel', [['Buchhaltung', 'Du verkaufst 8 % teurer.'], ['Größere Boote', 'Boote und Karren laden 50 % mehr.'], ['Lagerhäuser', 'Gebäude sammeln 24 statt 12 Stunden lang Waren.'], ['Zunftordnung', 'Alle Handwerksbetriebe liefern 15 % mehr.'], ['Marktrecht', 'Deine Stadt zahlt 40 % mehr Steuern.'], ['Versicherung', 'Plünderer erbeuten nur halb so viel.'], ['Schlitten', 'Im Winter handelst du ohne Nachteil.'], ['Kontor in Übersee', 'Du verkaufst weitere 15 % teurer.']]],
+    h: ['Handel', [['Buchhaltung', 'Du verkaufst 8 % teurer.'], ['Größere Boote', 'Boote und Karren laden 50 % mehr.'], ['Lagerhäuser', 'Gebäude sammeln 48 statt 24 Stunden lang Waren.'], ['Zunftordnung', 'Alle Handwerksbetriebe liefern 15 % mehr.'], ['Marktrecht', 'Deine Stadt zahlt 40 % mehr Steuern.'], ['Versicherung', 'Plünderer erbeuten nur halb so viel.'], ['Schlitten', 'Im Winter handelst du ohne Nachteil.'], ['Kontor in Übersee', 'Du verkaufst weitere 15 % teurer.']]],
     k: ['Krieg', [['Drill', 'Miliz und Bogenschützen kämpfen 20 % stärker.'], ['Palisaden', 'Alle deine Gebiete verteidigen sich 20 % besser.'], ['Späher', 'Du kennst immer die Taktik des Gegners.'], ['Feldküche', 'Deine Truppen essen 40 % weniger.'], ['Eilmarsch', 'Deine Truppen marschieren 30 % schneller.'], ['Rüstungen', 'Deine Angriffe sind 15 % stärker.'], ['Belagerungskunst', 'Belagerungen dauern einen Tag weniger.'], ['Festungsbau', 'Türme und Burgen wirken 40 % stärker.']]],
   };
   const foCost = n => Math.round(110 * Math.pow(1.85, n)), foTime = n => 1 + .95 * n;
@@ -220,7 +220,7 @@ const FL = (() => {
     S.ter[0].pend = { getreide: 25, gold: 18, holz: 14 }; S.dams[0].o = 'J'; S.dams[0].t = W.dams[0].ter.find(t => W.ter[1].nb.includes(t)) ?? W.dams[0].ter[0]; S.ter[S.dams[0].t].o = 'J'; S.ter[S.dams[0].t].g = 4; S.pl.J.next = 5; out = []; newTasks(); return S;
   }
   function put(i, k, l = 1) { const p = bestSpot(i, k); if (!p) return null; const b = { id: S.id++, k, l, x: p[0], z: p[1], r: Math.random() < .5 ? 0 : 1 }; S.ter[i].b.push(b); return b; }
-  const stat = (k, n = 1) => { S.stat[k] = (S.stat[k] || 0) + n; for (const t of S.tasks) if (t.k === k && !t.ok) { t.n += n; if (t.n >= t.need) { t.ok = 1; emit('hint', { good: 1, txt: 'Tagesaufgabe geschafft. Hol dir die Belohnung unter „Reich“.' }); } } };
+  const stat = (k, n = 1) => { S.stat[k] = (S.stat[k] || 0) + n; for (const t of S.tasks) if (t.k === k && !t.ok) { t.n += n; if (t.n >= t.need) { t.ok = 1; emit('hint', { good: 1, txt: 'Tagesaufgabe geschafft. Hol dir die Belohnung im Rathaus.' }); } } };
 
   /* ---------- Aktionen ---------- */
   const POOR = 'Dafür reichen deine Vorräte nicht.', BUSY = 'Alle Bautrupps sind beschäftigt.';
@@ -288,7 +288,7 @@ const FL = (() => {
   const longest = () => { let b = null; for (const i of own('P')) for (const x of S.ter[i].b) if (x.end && (!b || x.end > b.end)) b = x; return b; };
   const busy = () => own('P').reduce((a, i) => a + S.ter[i].b.filter(b => b.end).length, 0) + S.dams.filter(d => d.o === 'P' && (d.end || d.up)).length;
   const crews = () => S.crew || 2, crewC = () => crews() > 3 ? 0 : crews() > 2 ? 14000 : 3000;
-  const boats = () => ({ n: 1 + num('P', 'hafen'), cap: Math.round((90 + 30 * count('P', 'hafen')) * (R1('P', 'h', 2) ? 1.5 : 1)) });
+  const boats = () => ({ n: 2 + num('P', 'hafen'), cap: Math.round((90 + 30 * count('P', 'hafen')) * (R1('P', 'h', 2) ? 1.5 : 1)) });
   const sellF = (who, land) => (1 + (R1(who, 'h', 1) ? .08 : 0) + (R1(who, 'h', 8) ? .15 : 0) + (hasOrt(who, 'leucht') ? .12 : 0) + (law('markt') ? .15 : 0) + (S.fair > S.t ? .3 : 0) + (who === 'P' && S.deal.markt > S.t ? .15 : 0)) * (land && !(ice() && R1(who, 'h', 7)) ? .85 : 1);
   function crack(j, by) { const d = S.dams[j]; d.broke = S.t + 2; d.open = true; const D = down(W.dams[j].dn); S.ter.forEach((t, i) => { if (t.o && W.ter[i].seg.some(s => D.includes(s))) { t.pend.getreide = 0; if (t.o !== 'P') pl(t.o).g.getreide *= .6; } }); emit('gate', { j, open: true }); emit('flut', { j }); say(`Der Damm bei ${NAMES[W.dams[j].ter[0]]} ist gebrochen. Die Felder darunter stehen unter Wasser.`, by || 'P', true); }
   function newWork(who, k) { const L = own(who); let s = null; B.werk ??= { hx: 4.3, hz: 3, c: {}, n: 'Großes Werk' }; for (const i of L) { const p = bestSpot(i, 'werk'); if (p) { s = [...p, i]; break; } } s ??= [W.ter[hub(who)].x + 9, W.ter[hub(who)].z + 6, hub(who)]; return { k, x: s[0], z: s[1], i: s[2], t0: S.t, in: Object.fromEntries(Object.keys(GWC).map(g => [g, 0])), done: 0 }; }
@@ -367,13 +367,13 @@ const FL = (() => {
   const Q = [
     { n: 'Ernte einsammeln', d: 'Tippe auf das goldene Zeichen über deinem Ort.', ok: () => S.stat.ernte, r: { gold: 60 } },
     { n: 'Ein Gebiet besiedeln', d: 'Tippe auf ein freies Nachbargebiet. Ein Goldberg lohnt sich.', ok: () => own('P').length > 1, r: { gold: 120, holz: 80 } },
-    { n: 'Eine Mühle bauen', d: 'Öffne „Bauen“. Mühlen stehen am Fluss.', ok: () => count('P', 'muehle'), r: { gold: 120 } },
-    { n: 'Waren verkaufen', d: 'Öffne „Handel“ und schick eine Ladung los.', ok: () => S.stat.verkauft, r: { gold: 100 } },
+    { n: 'Eine Mühle bauen', d: 'Tippe auf ein Plus am Fluss und wähle die Mühle.', ok: () => count('P', 'muehle'), r: { gold: 120 } },
+    { n: 'Waren verkaufen', d: 'Tippe am Ufer auf dein Boot und schick eine Ladung los.', ok: () => S.stat.verkauft, r: { gold: 100 } },
     { n: 'Ein Gebäude auf Stufe 3', d: 'Tippe auf ein Gebäude und baue es aus.', ok: () => top('P') > 2, r: { gold: 120, holz: 80 } },
     { n: 'Vier Gebiete besitzen', d: 'Mehr Land heißt mehr Bauplätze.', ok: () => own('P').length > 3, r: { gold: 150, werkzeug: 10 } },
-    { n: 'Deinen Hauptort vergrößern', d: 'Öffne „Reich“ und dort „Stadt“.', ok: () => pl('P').city > 1, r: { gold: 200, brot: 60 } },
+    { n: 'Deinen Hauptort vergrößern', d: 'Tippe auf dein Rathaus.', ok: () => pl('P').city > 1, r: { gold: 200, brot: 60 } },
     { n: 'Eine Kaserne bauen', d: 'Wer Truppen hat, wird ernst genommen.', ok: () => count('P', 'kaserne'), r: { gold: 120, werkzeug: 12 } },
-    { n: '15 Mann anwerben', d: 'Öffne „Heer“. Truppen essen Mehl.', ok: () => troops('P') >= 15, r: { mehl: 80 } },
+    { n: '15 Mann anwerben', d: 'Tippe auf deine Kaserne. Truppen essen Mehl.', ok: () => troops('P') >= 15, r: { mehl: 80 } },
     { n: 'Ein Gebiet erobern', d: 'Tippe auf ein Nachbargebiet und plane den Angriff.', ok: () => S.stat.sieg, r: { gold: 250 } },
   ];
   const GOAL = [
@@ -384,7 +384,7 @@ const FL = (() => {
   const TASK = { ernte: ['Viermal einsammeln', 4], bau: ['Zwei Bauaufträge geben', 2], handel: ['120 Waren verkaufen', 120], rekrut: ['10 Mann anwerben', 10], geschenk: ['Einem Nachbarn etwas schenken', 1], haupt: ['Zwei Hauptleute losschicken', 2] };
   function newTasks() { if (day() === S.taskDay) return; S.taskDay = day(); S.tasks = S.tasks.filter(t => t.ok || S.t - t.t < 3); const pool = Object.keys(TASK).filter(k => (k !== 'haupt' || week() > 1) && (k !== 'rekrut' || count('P', 'kaserne')) && !S.tasks.some(t => t.k === k && !t.ok)); for (let i = 0; i < 3 && pool.length && S.tasks.length < 9; i++) { const k = pool.splice(Math.floor(rnd(pool.length)), 1)[0]; S.tasks.push({ k, n: 0, need: TASK[k][1], t: day() }); } }
   function newWeek(w) {
-    emit('week', { w }); say(`Woche ${w}: ${WEEK[w - 1]}.`); const at = (w - 1) * 7, V = (k, d) => { S.evWeek[k] = at + d; };
+    emit('week', { w }); w > 1 && say(`Woche ${w}: ${WEEK[w - 1]}.`); const at = (w - 1) * 7, V = (k, d) => { S.evWeek[k] = at + d; };
     if (w === 3) S.evWeek.fair = at + 5; if (w === 6) V('brand', 2.4); if (w === 7) V('ernte', 4.5); if (w === 8) { S.schiff = at + 6; S.schiffN = 1200; say('Das große Handelsschiff liegt sechs Tage lang vor der Küste und zahlt 60 % mehr.'); } if (w === 9) V('flut', 5.4); if (w === 10) { S.dams.forEach(d => { d.open = true; }); emit('dam', {}); S.boats.forEach(b => { b.land = true; }); }
     if (w > 3 && w < 12) { const K = Object.keys(LAW).filter(k => k !== S.lawLast && !(w > 9 && (k === 'tore' || k === 'steuer')) && !(k === 'acht' && leader() === 'P' && w < 6)), a = K.splice(Math.floor(rnd(K.length)), 1)[0], b = pick(K), ld = leader(); S.vote = { a, b, end: at + 3.5, v: {}, who: ld }; for (const k of AI) if (alive(k)) { const val = x => ({ tore: S.dams.some(d => d.o === k) ? -2 : 2, steuer: S.dams.some(d => d.o === k) ? -2 : 2, frieden: 1 - AGG[k] + (own(k).length < 8 ? 1 : 0), markt: k === 'D' ? 2 : .6, bau: 1, acht: ld === k ? -5 : 1.5 }[x] + rnd(-1.2, 1.2)); S.vote.v[k] = val(a) > val(b) ? 'a' : 'b'; } emit('vote'); say('Der Talrat tagt. Deine Stimme zählt bis zur Wochenmitte.'); }
     if (w > 5) { const A2 = AI.filter(k => alive(k) && !pl(k).lord && S.ally !== k); S.pact = A2.length > 1 && rnd() < .6 ? A2.sort((a, b) => ruhm(a) - ruhm(b)).slice(0, 2) : null; if (S.pact) say(`${NAME[S.pact[0]]} und ${NAME[S.pact[1]]} haben sich diese Woche verbündet.`); }
@@ -400,7 +400,7 @@ const FL = (() => {
     if (S.over) return; S.t += dt; flow(dt); if (day() !== S.taskDay) newTasks(); const w = week(); if (w !== S.wk) { S.wk = w; newWeek(w); } const se = season(); if (se !== S.sea && S.t < DAYS) { endSeason(S.sea); S.sea = se; }
     const vac = S.vac.until > S.t;
     for (const who of ALL) {
-      const p = pl(who), me = who === 'P', q = me ? 1 : S.diff, sp = me ? (S.deal.fest > S.t ? 1.6 : 1) : (p.bo || 1) * q; if (p.out || me && vac) continue; const hold = me ? (R1('P', 'h', 3) ? 1 : .5) : 1, sg = S.siege.some(x => x.i === hub(who));
+      const p = pl(who), me = who === 'P', q = me ? 1 : S.diff, sp = me ? (S.deal.fest > S.t ? 1.6 : 1) : (p.bo || 1) * q; if (p.out || me && vac) continue; const hold = me ? (R1('P', 'h', 3) ? 2 : 1) : 1, sg = S.siege.some(x => x.i === hub(who));
       const n12 = Math.max(0, own(who).length - 12), inc = n => { n *= 1 - Math.min(.6, n12 * .04); if (p.lord && pl(p.lord)) { pl(p.lord).gold += n * .2; n *= .8; } return n; };
       for (const i of own(who)) {
         const t = S.ter[i], add = (k, n, mx) => { if (k === 'gold') n = inc(n); if (me) t.pend[k] = Math.max(t.pend[k] || 0, Math.min(mx, (t.pend[k] || 0) + n)); else give(who, k, n); }, g0 = (i < 5 ? (sg ? 0 : 60 + tax(who)) : 14) * (me ? 1 : sp); add('gold', g0 * dt, g0 * hold);
