@@ -205,7 +205,7 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
     const R = await Promise.all([blatt('mov'), blatt('leute'), blatt('karren'), ...K.map(k => one(k, k + '.webp')), one('flow', 'flow.png')]); for (const [k, i] of [...R, ...await Z]) img[k] = i;
     if (gl) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); put('tV', img.flow); blaetter(); }
     if (!gl && klein) { klein = false; img.day = (await one('day', pre() + 'day.webp'))[1]; }
-    gl$.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; c2 = fx$.getContext('2d'); size(); }); gl$.addEventListener('webglcontextrestored', () => { tiles.clear(); gross = bau = null; damK = polK = ''; for (const k of ['mov', 'leute', 'karren', ...BL, ...BL.map(k => k + 'w')]) if (img[k]?.blatt) blatt(k).then(([, b]) => { img[k] = b; }, () => { }); initGL(); size(); setDams(dams); setOwners(lastTer); });
+    gl$.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; c2 = fx$.getContext('2d'); size(); }); gl$.addEventListener('webglcontextrestored', () => { tiles.clear(); gross = bau = null; damK = polK = ''; for (const k of ['mov', 'leute', 'karren', 'bau', 'bauw', 'trupp', ...BL, ...BL.map(k => k + 'w')]) if (img[k]?.blatt) blatt(k).then(([, b]) => { img[k] = b; }, () => { }); initGL(); size(); setDams(dams); setOwners(lastTer); });
   }
   let lastTer = [];
   // Auch ganz herausgezoomt bleibt in beide Richtungen Land zum Verschieben
@@ -214,7 +214,7 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
   function size() { const r = fx$.getBoundingClientRect(); vw = r.width || innerWidth; vh = r.height || innerHeight; dpr = Math.min(2, devicePixelRatio || 1) * grob; gl$.width = Math.round(vw * dpr); gl$.height = Math.round(vh * dpr); if (!gl && !c2) c2 = fx$.getContext('2d'); fx$.width = gl ? 1 : gl$.width; fx$.height = gl ? 1 : gl$.height; fx$.style.opacity = gl ? 0 : '';   /* mit Grafikkarte fängt fx nur noch die Finger auf */ wide = vw > 820; inset = wide ? { t: 0, b: 0 } : { t: 100, b: 69 }; clampCam(); }
 
   /* ---- Figuren ---- */
-  const C = { ...W.cell, bl2: [297, 279, 139, 174], hb2: [532, 504, 252, 308], ort: [423, 432, 202.5, 279], leute: [70, 91, 35, 70], karren: [133, 133, 66.5, 80.5] }, px = () => cam.z / 160; // Bildpunkte je Welteinheit
+  const C = { ...W.cell, bl2: [297, 279, 139, 174], hb2: [532, 504, 252, 308], ort: [423, 432, 202.5, 279], leute: [70, 91, 35, 70], karren: [133, 133, 66.5, 80.5], bau: [297, 279, 139, 174], trupp: [105, 98, 52.5, 73.5] }, px = () => cam.z / 160; // Bildpunkte je Welteinheit
   const onS = (x, y, m) => x > -m && x < vw + m && y > -m && y < vh + m;
   function sprite(sheet, col, row, x, z, unit, o = {}) { const [cw, ch, ax, ay] = C[sheet], [sx, sy] = scr(uv(x, z, o.y)), s = px() / unit * (o.k || 1); if (!onS(sx, sy, cw * s)) return; c2.globalAlpha = o.a ?? 1; const f = o.links ? -1 : 1, y = sy - ay * s + (o.dy || 0), q = [o.src || sp(sheet), col * cw, row * ch, cw, ch]; if (f < 0 && !gl) { c2.save(); c2.translate(sx, 0); c2.scale(-1, 1); c2.drawImage(...q, -ax * s, y, cw * s, ch * s); c2.restore(); } else c2.drawImage(...q, sx - f * ax * s, y, f * cw * s, ch * s); c2.globalAlpha = 1; }   // links: gespiegelt
   const BK = ['feld', 'saege', 'muehle', 'schmiede', 'mine', 'speicher', 'hafen', 'kaserne', 'turm'], UB = 43.2 * .75, UH = 39 * .7 / .74, UM = 21, UO = 43.2 * .62 * .9 / .86;
@@ -229,6 +229,48 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
   const head = (dx, dz) => ((Math.round(-Math.atan2(dz, dx) / (Math.PI / 8)) % 16) + 16) % 16;
   // Planwagen mit Pferd: 16 Laufbilder, weg = zurückgelegte Strecke, damit Hufe und Räder nicht rutschen; nach links gespiegelt
   const karren = (dx, dz, weg, x, z, k, y) => { const h = head(dx, dz), links = h > 4 && h < 12, p = Math.floor(weg / (1.329 * k) * 16) % 16; sprite('karren', (p + 16) % 16, links ? 12 - h : (h + 4) % 16, x, z, UM, { k, links, y }); };
+  /* ---- Baustellen: Rohbau in 12 Schritten, Gerüst und Bautrupp. Die Blätter werden erst geholt, wenn irgendwo gebaut wird. ---- */
+  const TR = { balken: 0, hammer: 1, hammer2: 2, saege: 3, leer: 4, leer1: 5, leer2: 6 };
+  // Gebäude, die wie das gezeichnete Rohhaus aussehen: Versatz dazu und Größe des Gerüsts. Alle anderen wachsen selbst aus dem Boden.
+  const ROH = { saege: [-.2, 0], muehle: [.2, .35, 1.2], schmiede: [-.2, .35], speicher: [-.4, .1], hafen: [-1.2, -.2], kaserne: [-.2, .2, 1.15], baecker: [0, 0], fischer: [-.9, -.35], weber: [-.55, -.35], hammer: [.1, .25, 1.1], brauerei: [-.4, -.15], goldschmied: [-.3, 0], schule: [-.55, .1] }, HOCH = { turm: [0, .2, .8], burg: [0, .5, 1.3], mine: [.3, .6, .9], erzgrube: [.3, .4, .9] }, HOF = { feld: [-1.37, -2.24, .66, -1.45], schafe: [-1.38, -1.34, .74, -.6] };
+  const geholt2 = new Set(), stand = new Map();
+  function bauBlatt() { const n = sea === 3 ? 'bauw' : 'bau'; for (const k of [n, 'trupp']) if (!img[k] && !geholt2.has(k)) { geholt2.add(k); blatt(k).then(([, i]) => { img[k] = i; }, () => setTimeout(() => geholt2.delete(k), 2e4)); } return !!(img[n] && img.trupp); }
+  // Freier Fleck für einen Arbeiter: kein Baum, kein Wasser, kein Haus
+  const platz = (t, i, b, x, z) => { for (const a of [-.5, .5, 1.5]) for (const c of [0, 1.3]) if ((W.grid[Math.round(z + c + 139.5)]?.[Math.round(x + a + 79.5)] || '0') === '0') return false; const w = W.ter[i]; if (i < 5 && ((x - w.x) / 5.8) ** 2 + ((z - w.z) / 4.4) ** 2 < 1) return false; return t.b.every(q => q === b || Math.abs(q.x - x) > FL.B[q.k].hx + .6 || Math.abs(q.z - z) > FL.B[q.k].hz + .5); };
+  function baustelle(S, t, i, b, now, items, torch) {
+    const o = t.o;
+    const haus = a => items.push([b.z + 1.2, () => bld(o, b, a)]); let m = stand.get(b.id);
+    if (!b.end) { if (m && m.x === b.x && m.o === o && b.l > m.l && !m.f) { m.f = now; m.l = b.l; staub(b, 26, 1.5, .55, .75); } haus(m?.f && now - m.f < .35 && !m.alt ? { a: Math.min(1, .2 + (now - m.f) / .35) } : undefined); if (m?.f) { if (now - m.f < 9) abzug(b, now - m.f, items); else stand.delete(b.id); } return; }
+    if (!m || m.f || m.x !== b.x) stand.set(b.id, m = { x: b.x, o, l: b.l, alt: b.l, p: -1, t: 0 }); m.o = o;
+    const da = bauBlatt(), k = Math.max(0, Math.min(1, (S.t - b.t0) / (b.end - b.t0))), R = ROH[b.k], F = HOF[b.k], H = R || HOCH[b.k] || F, r = F && b.k === 'feld' ? 0 : b.r ? 1 : 0, X = b.x + (H?.[0] || 0), Z = b.z + (H?.[1] || 0), g = H?.[2] || 1, bau = (p, a, q = 1) => p < 10 ? sprite('bau', p, r, X, Z, UB, { a, k: q }) : p < 12 ? sprite('bau', IDX[o] * 2 + p - 10, 2 + r, X, Z, UB, { a, k: q }) : sprite('bau', 10, p === 13 ? r : 2 + r, X, Z, UB, { a, k: q });
+    let lage = 0;
+    if (b.l) { haus(); if (H && !F && da) { lage = 2; items.push([b.z + 1.21, () => bau(13, 1, g)]); } }
+    else if (R && da) {   // Neubau eines Hauses
+      const p = Math.min(11, Math.floor(k * 12)); if (p !== m.p) { if (m.p >= 0) staub(b, 7, .9, .32, .38, p < 8 ? .3 : 2.2); m.v = m.p; m.p = p; m.t = now; } const f = Math.min(1, (now - m.t) / .28); lage = p < 4 ? 0 : p < 7 ? 1 : 2;
+      items.push([b.z + 1.2, () => { if (f < 1 && m.v >= 0) bau(m.v); bau(p, m.v >= 0 ? f : 1); }]);
+    } else if (F && da) {   // Feld und Weide: Der Hof wächst wie ein Haus, davor kommt Reihe für Reihe dazu
+      const p = Math.min(9, Math.floor(k * 10)); lage = p < 4 ? 0 : p < 7 ? 1 : 2;
+      items.push([b.z + 1.2, () => { bau(p, 1, g); if (k > .15) wachsen(o, b, 2.75 + (F[3] - 2.75) * Math.min(1, (k - .15) / .7), 0); }]);
+    } else {   // Mine, Turm, Burg: das Gebäude wächst selbst aus dem abgesteckten Platz
+      const q = Math.max(0, (k - .12) / .88); lage = da && q > .35 ? 2 : da && q > 0 ? 1 : 0;
+      items.push([b.z + 1.2, () => { if (da) bau(k > .06 ? 1 : 0, 1, g); if (q) wachsen(o, b, 2.2, (b.k === 'burg' || b.k === 'turm' ? 7.5 : 5.5) * q); if (lage) bau(11 + lage, 1, g); }]);
+    }
+    if (da && cam.z > 1250) { m.w ??= [[-3.35, 3.85], [3.3, 3.5], [-4.3, 1.4], [3.9, 1.2]].find(([x, z]) => platz(t, i, b, b.x + x, b.z + z)) || 0; m.g ??= (F ? [3.6, 4.1] : [3.15, 3.7, 2.8]).find(z => [-1.2, .1, 1.4].every(x => platz(t, i, b, b.x + x, b.z + z))) || 0; trupp(b, m, X, Z, r, g, lage, still ? 0 : now + b.id * 1.7, items); } torch.push([X + 1.2, Z + 2.2]);
+  }
+  const tr = (items, was, x, z, ph, dx, dz, y, vor) => items.push([vor ?? z, () => { if (y === undefined) { const [a, c] = scr(uv(x, z)); if (!onS(a, c, 40)) return; shadow(a, c, .3 * px(), .13 * px()); } sprite('trupp', (dz >= 0 ? 0 : 16) + Math.floor(ph * 16) % 16, TR[was], x, z, UM, { k: .72, y, links: dx < 0 }); }]);
+  // Zeigt vom Gebäude nur, was unter der Linie liegt: z vor der Mitte, h darüber
+  function wachsen(o, b, z, h) { const y = scr(uv(b.x, b.z + z, hgt(b.x, b.z)))[1] - h * px() * .8; if (gl) { c2.schnitt(y); bld(o, b); c2.frei(); } else { c2.save(); c2.beginPath(); c2.rect(0, y, 4e3, 4e3); c2.clip(); bld(o, b); c2.restore(); } }
+  function trupp(b, m, X, Z, r, g, lage, t, items) {
+    // Zwei hämmern: erst am Boden, dann auf dem Gerüst (Lage 1 oder 2)
+    for (const [i, a, was, v] of [[0, -.75, 'hammer', .95], [1, .85, 'hammer2', 1.1]]) { const x = X + a * g, z = Z + (1.02 + (lage ? .17 : .75)) * g + (r ? .25 : -.25) * a * g; tr(items, was, x, z, (t * v + i * .43) % 1, i ? -1 : 1, -1, lage ? hgt(X, Z) + (lage < 2 ? .98 : 2.12) * g : undefined, Math.max(z, b.z + 1.22)); }
+    if (m.w) tr(items, 'saege', b.x + m.w[0], b.z + m.w[1], t * 1.05 % 1, 1, 1);
+    // Einer trägt Balken vom Stapel zur Leiter und geht leer zurück; 0,96 Einheiten Weg je Zyklus
+    if (!m.g) return; const ax = b.x - 1.2, az = b.z + m.g, ex = b.x + 1.45, ez = az - (r ? .3 : .8), T = Math.hypot(ex - ax, ez - az) / 1.05, u = t % (2 * T + 1.1), hin = u < T + .55, w = Math.max(0, Math.min(T, hin ? u : u - T - .55)), q = hin ? w / T : 1 - w / T, geht = w < T;
+    tr(items, hin ? 'balken' : 'leer', ax + (ex - ax) * q, az + (ez - az) * q, geht ? (w * 1.05 / .96 + .05) % 1 : .28, hin ? 1 : -1, hin && geht ? -1 : 1);
+  }
+  // Fertig: Der Trupp schaut kurz auf sein Werk und zieht dann ab
+  function abzug(b, e, items) { if (!img.trupp || cam.z <= 1250) return; [[-.75, 'hammer', 'leer1'], [.85, 'hammer2', 'leer2'], [-2.1, 'hammer2', 'leer2'], [1.9, 'leer', 'leer']].forEach(([dx, st, k], i) => { const w = Math.max(0, e - 1.5 - i * .25), x = b.x + dx, z = b.z + 2.5 + i % 2 * .35; if (w > 6) return; tr(items, w ? k : st, x + w * .92, z + w * .4, w ? (w / .96 + .05) % 1 : st === 'leer' ? .28 : 0, w || i % 2 === 0 ? 1 : -1, 1); }); }
+  function staub(b, n, l, r, a, y) { if (still) return; for (let i = 0; i < n; i++) { const f = i % 13 - (n < 13 ? n / 2 : 6); puff(b.x + f * .34, b.z + 1.3, y ?? (i < 13 ? .2 : 1.6), { a, l, r, c: '218,202,166', vy: -.0011, vx: f * .00045 }); } }
   const lens = new WeakMap(); const L_ = P => { let l = lens.get(P); if (!l) { l = [0]; for (let i = 1; i < P.length; i++) l.push(l[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); lens.set(P, l); } return l; };
   function at(P, d) { const l = L_(P), T = l[l.length - 1]; d = Math.max(0, Math.min(T - .001, d)); let i = 1; while (l[i] < d) i++; const a = P[i - 1], b = P[i], f = (d - l[i - 1]) / (l[i] - l[i - 1] || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, b[0] - a[0], b[1] - a[1]]; }
   // Höhe auf einem Weg: Wo er das Flussbett quert, trägt die gewölbte Brücke (Senken bis 15 Einheiten zwischen zwei Ufern)
@@ -290,7 +332,7 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
     // Gebäude und Orte
     S.ter.forEach((t, i) => {
       const w = W.ter[i]; if (i < 5) { items.push([w.z + 2.8, () => sprite('hb2', IDX[t.o] ?? i, S.pl[FL.ALL[i]].city - 1, w.x, w.z, UH)]); glows.push([w.x, w.z, 4.4, t.o]); } else { const O = FL.ORT.findIndex(q => FL.ORTE[q.k] === i), camp = FL.raub(i); if (O >= 0) items.push([w.z + 1, () => sprite('ort', O % 4, Math.floor(O / 4), w.x, w.z, UO)]); else if (camp) { items.push([w.z + 1, () => sprite('ort', 0, 2, w.x, w.z, UO)]); glows.push([w.x, w.z + 1.6, 3.4, 1]); } if (t.o) items.push([w.z + 1.1, () => flag(w.x + (O >= 0 ? 4 : 0), w.z + (O >= 0 ? 1.6 : 0), t.o, 4.2, now)]); if (O === 3) glows.push([w.x, w.z - 8, 6, 1]); }
-      for (const b of t.b) { const o = t.o; if (b.l || !b.end) items.push([b.z + 1.2, () => bld(o, b)]); else items.push([b.z + 1.2, () => { const k = Math.min(1, (S.t - b.t0) / (b.end - b.t0)), [x, y] = scr(uv(b.x, b.z)), H = FL.B[b.k]; const oben = y + 2.2 * s - (.8 + 6.5 * k) * s; if (gl) { c2.schnitt(oben); bld(o, b, { a: .85 }); c2.frei(); } else { c2.save(); c2.beginPath(); c2.rect(x - 99, oben, 999, 999); c2.clip(); bld(o, b, { a: .85 }); c2.restore(); } c2.strokeStyle = '#7a5230'; c2.lineWidth = Math.max(1, .13 * s); const a = H.hx * s, e = H.hz * s * .766; c2.beginPath(); for (const q of [-1, -.33, .33, 1]) { c2.moveTo(x + a * q, y + e * .8); c2.lineTo(x + a * q, y + e * .8 - 2.6 * s); } c2.moveTo(x - a, y + e * .8 - 1.2 * s); c2.lineTo(x + a, y + e * .8 - 1.2 * s); c2.moveTo(x - a, y + e * .8 - 2.4 * s); c2.lineTo(x + a, y + e * .8 - 2.4 * s); c2.stroke(); }]);
+      for (const b of t.b) { baustelle(S, t, i, b, now, items, torch);
         if (b.l && b.k !== 'feld') glows.push([b.x, b.z, 1.9, t.o]);
         if (cam.z > 1250 && day > .3 && b.l) {   // Dorfleute gehen in gleichmäßigem Schritt zum Rathaus und zurück, an beiden Enden kurze Rast. Schritt und Weg passen zusammen (0,95 Einheiten je Zyklus), sonst rutschen die Füße
           const X = (w.x - b.x) * .8, Z = (w.z + (i < 5 ? 4.4 : 0) - b.z) * .8, l = Math.hypot(X, Z); if (l > .5) { const T = l / .85, u = (now + b.id * 7.3) % (2 * T + 5), hin = u < T + 2.5, v = Math.max(0, Math.min(T, hin ? u : 2 * T + 2.5 - u)), geht = v > 0 && v < T, g = v / T, x = b.x + X * g + 1.2, z = b.z + 1.6 + Z * g, r = hin ? 1 : -1; items.push([z, () => man(x, z, 10 + b.id % 3, .9, geht ? .01 + (hin ? v : T - v) * 5.62 : 0, X * r, Z * r)]); } } }
@@ -314,7 +356,7 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
     }
     items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
     // Rauch
-    acc += dt; if (acc > .3 && !still && cam.z > 1100) { acc = 0; S.ter.forEach((t, i) => { if (!t.o) return; if (i < 5 && Math.random() < .6) puff(W.ter[i].x + 1.5, W.ter[i].z - 1.5, 5.5, { a: .32 }); for (const b of t.b) if (b.l && b.k === 'schmiede') puff(b.x - .9, b.z - .8, 4.4, { c: '150,142,138', a: .55 }); }); S.dams.forEach((d, j) => { if (d.o && !d.end && d.open) { const D = W.dams[j]; puff(D.x + Math.sin(D.ro) * 3 + Math.random() * 2 - 1, D.z + Math.cos(D.ro) * 3, .2, { c: '242,250,250', a: .4, l: 1.3, r: .6, vx: 0, vy: -.0009 }); } }); }
+    acc += dt; if (acc > .3 && !still && cam.z > 1100) { acc = 0; S.ter.forEach((t, i) => { if (!t.o) return; if (i < 5 && Math.random() < .6) puff(W.ter[i].x + 1.5, W.ter[i].z - 1.5, 5.5, { a: .32 }); for (const b of t.b) if (b.l && b.k === 'schmiede') puff(b.x - .9, b.z - .8, 4.4, { c: '150,142,138', a: .55 }); else if (b.l && b.k === 'baecker' && Math.random() < .6) puff(b.x - 1.62, b.z - .35, 2.5, { a: .4, l: 2.6, r: .26 }); }); S.dams.forEach((d, j) => { if (d.o && !d.end && d.open) { const D = W.dams[j]; puff(D.x + Math.sin(D.ro) * 3 + Math.random() * 2 - 1, D.z + Math.cos(D.ro) * 3, .2, { c: '242,250,250', a: .4, l: 1.3, r: .6, vx: 0, vy: -.0009 }); } }); }
     for (const p of puffs) { p.t += dt; p.p[0] += p.vx * dt * (1 + p.t); p.p[1] += p.vy * dt; const k = p.t / p.l, [x, y] = scr(p.p), q = p.r * (.7 + k * 2.4) * s; c2.globalAlpha = p.a * (1 - k) * Math.min(1, p.t * 4); c2.drawImage(soft(p.c), x - q, y - q, q * 2, q * 2); } c2.globalAlpha = 1; for (let i = puffs.length; i--;) if (puffs[i].t > puffs[i].l) puffs.splice(i, 1);
     if (gl) c2.nacht(0); if (N > .02) { if (gl) c2.licht(1); else { c2.globalCompositeOperation = 'source-atop'; c2.fillStyle = `rgba(10,18,52,${N * .56})`; c2.fillRect(0, 0, vw, vh); c2.globalCompositeOperation = 'lighter'; } const G = (x, z, r, a, y = 1.4) => { const [u, v] = scr(uv(x, z, hgt(x, z) + y)), q = r * s; if (!onS(u, v, q)) return; c2.globalAlpha = a * N; c2.drawImage(soft('255,176,84'), u - q, v - q, q * 2, q * 2); }; for (const [x, z, r, o] of glows) if (o) { G(x, z, r, .30); G(x, z + .6, r * .45, .34); } for (const [x, z] of torch) G(x, z, 2.4, .5); c2.globalAlpha = 1; if (gl) c2.licht(0); else c2.globalCompositeOperation = 'source-over'; }
     for (const p of sparks) { p.t += dt; const [x, y] = scr(p.p), k = p.t / p.l; c2.fillStyle = `rgba(${p.c},${1 - k})`; c2.beginPath(); c2.arc(x + p.vx * p.t, y + p.vy * p.t + 70 * p.t * p.t, p.r * (1 - k * .5), 0, 7); c2.fill(); } for (let i = sparks.length; i--;) if (sparks[i].t > sparks[i].l) sparks.splice(i, 1);
