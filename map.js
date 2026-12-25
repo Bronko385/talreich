@@ -88,7 +88,7 @@ void main(){
     }; return T;
   })();
   // Alle Figurenblätter der Jahreszeit vorab auf die Grafikkarte, damit beim Spielen nichts nachlädt
-  function blaetter() { if (!gl) return; const B = ['bld', 'bl2', 'hb2', 'ort', 'mov'], an = new Set(B.map(sp).filter(Boolean)); for (const k of B) for (const i of [img[k], img[k + 'w']]) if (i && !an.has(i)) STIFT.weg(i); for (const i of an) STIFT.laden(i); }
+  function blaetter() { if (!gl) return; const B = ['bld', 'bl2', 'hb2', 'ort', 'mov', 'leute'], an = new Set(B.map(sp).filter(Boolean)); for (const k of B) for (const i of [img[k], img[k + 'w']]) if (i && !an.has(i)) STIFT.weg(i); for (const i of an) STIFT.laden(i); }
   /* ---- Landschaft mit Dämmen ---- */
   let dams = [], tiles = new Map(), stamp = 0, sea = 0, iceK = 0; const SK = ['f', 's', 'h', 'w'], pre = () => SK[sea] + '/', sp = n => sea === 3 && img[n + 'w'] || img[n];
   const damImg = j => dams[j] && img['dam' + j + (dams[j] === 1 ? 'o' : 'c')];
@@ -201,11 +201,11 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
     size(); go(...z); klein = !!arb && cam.to.z * dpr > 3300; dams = d; sea = s;
     if (klein) { Object.assign(cam, { x: cam.to.x, y: cam.to.y, z: cam.to.z }); clampCam(); for (const [x, y] of spanne(...inv(0, 0), ...inv(vw, vh))) arb.postMessage([0, new URL(BILD(`${pre()}t${x}${y}.webp`), location.href).href]); }
     try { initGL(); } catch (e) { console.error(e); gl = null; }
-    const K = ['mask', ...[0, 1, 2, 3, 4].map(j => 'dam' + j + 'm')]; let n = 0; const tick = g => prog(++n / (K.length + 2 + g)), Z = seaSet(s, d, tick); Z.catch(() => { });
-    const R = await Promise.all([blatt('mov'), ...K.map(k => one(k, k + '.webp')), one('flow', 'flow.png')].map(p => p.then(x => { tick(6); return x; }))); for (const [k, i] of [...R, ...await Z]) img[k] = i;
+    const K = ['mask', ...[0, 1, 2, 3, 4].map(j => 'dam' + j + 'm')]; let n = 0; const tick = g => prog(++n / (K.length + 3 + g)), Z = seaSet(s, d, tick); Z.catch(() => { });
+    const R = await Promise.all([blatt('mov'), blatt('leute'), ...K.map(k => one(k, k + '.webp')), one('flow', 'flow.png')].map(p => p.then(x => { tick(6); return x; }))); for (const [k, i] of [...R, ...await Z]) img[k] = i;
     if (gl) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); put('tV', img.flow); blaetter(); }
     if (!gl && klein) { klein = false; img.day = (await one('day', pre() + 'day.webp'))[1]; }
-    gl$.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; c2 = fx$.getContext('2d'); size(); }); gl$.addEventListener('webglcontextrestored', () => { tiles.clear(); gross = bau = null; damK = polK = ''; for (const k of ['mov', ...BL, ...BL.map(k => k + 'w')]) if (img[k]?.blatt) blatt(k).then(([, b]) => { img[k] = b; }, () => { }); initGL(); size(); setDams(dams); setOwners(lastTer); });
+    gl$.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; c2 = fx$.getContext('2d'); size(); }); gl$.addEventListener('webglcontextrestored', () => { tiles.clear(); gross = bau = null; damK = polK = ''; for (const k of ['mov', 'leute', ...BL, ...BL.map(k => k + 'w')]) if (img[k]?.blatt) blatt(k).then(([, b]) => { img[k] = b; }, () => { }); initGL(); size(); setDams(dams); setOwners(lastTer); });
   }
   let lastTer = [];
   // Auch ganz herausgezoomt bleibt in beide Richtungen Land zum Verschieben
@@ -214,7 +214,7 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
   function size() { const r = fx$.getBoundingClientRect(); vw = r.width || innerWidth; vh = r.height || innerHeight; dpr = Math.min(2, devicePixelRatio || 1) * grob; gl$.width = Math.round(vw * dpr); gl$.height = Math.round(vh * dpr); if (!gl && !c2) c2 = fx$.getContext('2d'); fx$.width = gl ? 1 : gl$.width; fx$.height = gl ? 1 : gl$.height; fx$.style.opacity = gl ? 0 : '';   /* mit Grafikkarte fängt fx nur noch die Finger auf */ wide = vw > 820; inset = wide ? { t: 0, b: 0 } : { t: 100, b: 69 }; clampCam(); }
 
   /* ---- Figuren ---- */
-  const C = { ...W.cell, bl2: [297, 279, 139, 174], hb2: [532, 504, 252, 308], ort: [423, 432, 202.5, 279] }, px = () => cam.z / 160; // Bildpunkte je Welteinheit
+  const C = { ...W.cell, bl2: [297, 279, 139, 174], hb2: [532, 504, 252, 308], ort: [423, 432, 202.5, 279], leute: [70, 91, 35, 70] }, px = () => cam.z / 160; // Bildpunkte je Welteinheit
   const onS = (x, y, m) => x > -m && x < vw + m && y > -m && y < vh + m;
   function sprite(sheet, col, row, x, z, unit, o = {}) { const [cw, ch, ax, ay] = C[sheet], [sx, sy] = scr(uv(x, z, o.y)), s = px() / unit * (o.k || 1); if (!onS(sx, sy, cw * s)) return; c2.globalAlpha = o.a ?? 1; c2.drawImage(o.src || sp(sheet), col * cw, row * ch, cw, ch, sx - ax * s, sy - ay * s + (o.dy || 0), cw * s, ch * s); c2.globalAlpha = 1; }
   const BK = ['feld', 'saege', 'muehle', 'schmiede', 'mine', 'speicher', 'hafen', 'kaserne', 'turm'], UB = 43.2 * .75, UH = 39 * .7 / .74, UM = 21, UO = 43.2 * .62 * .9 / .86;
@@ -278,20 +278,21 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
       const w = W.ter[i]; if (i < 5) { items.push([w.z + 2.8, () => sprite('hb2', IDX[t.o] ?? i, S.pl[FL.ALL[i]].city - 1, w.x, w.z, UH)]); glows.push([w.x, w.z, 4.4, t.o]); } else { const O = FL.ORT.findIndex(q => FL.ORTE[q.k] === i), camp = FL.raub(i); if (O >= 0) items.push([w.z + 1, () => sprite('ort', O % 4, Math.floor(O / 4), w.x, w.z, UO)]); else if (camp) { items.push([w.z + 1, () => sprite('ort', 0, 2, w.x, w.z, UO)]); glows.push([w.x, w.z + 1.6, 3.4, 1]); } if (t.o) items.push([w.z + 1.1, () => flag(w.x + (O >= 0 ? 4 : 0), w.z + (O >= 0 ? 1.6 : 0), t.o, 4.2, now)]); if (O === 3) glows.push([w.x, w.z - 8, 6, 1]); }
       for (const b of t.b) { const o = t.o; if (b.l || !b.end) items.push([b.z + 1.2, () => bld(o, b)]); else items.push([b.z + 1.2, () => { const k = Math.min(1, (S.t - b.t0) / (b.end - b.t0)), [x, y] = scr(uv(b.x, b.z)), H = FL.B[b.k]; const oben = y + 2.2 * s - (.8 + 6.5 * k) * s; if (gl) { c2.schnitt(oben); bld(o, b, { a: .85 }); c2.frei(); } else { c2.save(); c2.beginPath(); c2.rect(x - 99, oben, 999, 999); c2.clip(); bld(o, b, { a: .85 }); c2.restore(); } c2.strokeStyle = '#7a5230'; c2.lineWidth = Math.max(1, .13 * s); const a = H.hx * s, e = H.hz * s * .766; c2.beginPath(); for (const q of [-1, -.33, .33, 1]) { c2.moveTo(x + a * q, y + e * .8); c2.lineTo(x + a * q, y + e * .8 - 2.6 * s); } c2.moveTo(x - a, y + e * .8 - 1.2 * s); c2.lineTo(x + a, y + e * .8 - 1.2 * s); c2.moveTo(x - a, y + e * .8 - 2.4 * s); c2.lineTo(x + a, y + e * .8 - 2.4 * s); c2.stroke(); }]);
         if (b.l && b.k !== 'feld') glows.push([b.x, b.z, 1.9, t.o]);
-        if (cam.z > 1250 && day > .3 && b.l) { const f = (now * .045 + b.id * .37) % 2, g = f > 1 ? 2 - f : f, x = b.x + (w.x - b.x) * g * .8 + 1.2, z = b.z + 1.6 + (w.z + (i < 5 ? 4.4 : 0) - b.z) * g * .8; items.push([z, () => man(x, z, 10 + b.id % 3, .9, now * 9)]); } }
+        if (cam.z > 1250 && day > .3 && b.l) { const f = (now * .045 + b.id * .37) % 2, g = f > 1 ? 2 - f : f, x = b.x + (w.x - b.x) * g * .8 + 1.2, z = b.z + 1.6 + (w.z + (i < 5 ? 4.4 : 0) - b.z) * g * .8; items.push([z, () => man(x, z, 10 + b.id % 3, .9, 1 + now * 4, (w.x - b.x) * (f > 1 ? -1 : 1), (w.z + (i < 5 ? 4.4 : 0) - b.z) * (f > 1 ? -1 : 1))]); } }
     });
     for (const k of FL.ALL) { const w = S.work[k]; if (!w) continue; const q = w.done ? 1 : FL.workP(w), f = w.done ? 2 : q < .45 ? 0 : 1; items.push([w.z + 2.4, () => { sprite('ort', 1 + f, 2, w.x, w.z, UO * .92); flag(w.x - 4.6, w.z + 2, k, 4.6, now); }]); if (w.done) glows.push([w.x, w.z, 6, 1]); }
     for (const q of S.siege) { const w = W.ter[q.i]; for (const [a, b] of [[-8.4, 3.4], [7.6, 4.6], [-1, 7.6]]) { items.push([w.z + b + 1, () => { sprite('ort', 0, 2, w.x + a, w.z + b, UO, { k: .62 }); flag(w.x + a + 1.8, w.z + b, q.by, 3.4, now); }]); torch.push([w.x + a, w.z + b + 1]); } for (let n = 0; n < 9; n++) { const a = n * .42 + .6, x = w.x + 8.6 * Math.cos(a), z = w.z + 7.4 * Math.sin(a); items.push([z, () => man(x, z, n % 3 ? IDX[q.by] : 5 + IDX[q.by], 1.05)]); } }
     S.dams.forEach((d, j) => { const D = W.dams[j]; if (!d.o) return; if (d.end) { items.push([D.z, () => flag(D.x, D.z, d.o, 4, now, D.y)]); return; } for (const q of [-1, 1]) { const a = q * (D.L + .4); items.push([D.z + 1, () => flag(D.x + Math.cos(D.ro) * a, D.z - Math.sin(D.ro) * a, d.o, 3, now, D.y + 5.6)]); } glows.push([D.x, D.z, 3, d.o]); });
     for (const c of S.claim) { const w = W.ter[c.i], k = (S.t - c.t0) / (c.end - c.t0); items.push([w.z, () => flag(w.x, w.z, c.who, 1 + 3.2 * k, now)]); }
-    const man = (x, z, col, k = 1, ph = 0) => { const [a, b] = scr(uv(x, z)); if (!onS(a, b, 30)) return; shadow(a, b, .34 * k * s, .15 * k * s); sprite('mov', col, 6, x, z, UM, { k, dy: ph ? -Math.abs(Math.sin(ph)) * .14 * s : 0 }); };
+    // Menschen: Zeile = Art und Farbe, Spalte = Blickrichtung (4) mal Schritt (4), Spalte 16 steht
+    const man = (x, z, col, k = 1, ph = 0, dx = 1, dz = 1) => { const [a, b] = scr(uv(x, z)); if (!onS(a, b, 30)) return; shadow(a, b, .34 * k * s, .15 * k * s); sprite('leute', ph ? (dz >= 0 ? dx >= 0 ? 0 : 3 : dx >= 0 ? 1 : 2) * 4 + Math.floor(ph / Math.PI * 2) % 4 : 16, col, x, z, UM, { k: k * .88 }); };
     // Karren zwischen eigenen Gebieten
     for (const k in W.road) { const [a, b] = k.split('-').map(Number), o = S.ter[a].o; if (!o || o !== S.ter[b].o || day < .25) continue; const P = W.road[k], T_ = L_(P).at(-1), f = (now * 1.1 / T_ + (a * 7 + b * 3) % 10 / 10) % 2, g = f > 1 ? 2 - f : f, q = at(P, g * T_), e = f > 1 ? -1 : 1; items.push([q[1], () => sprite('mov', head(q[2] * e, q[3] * e), 5, q[0], q[1], UM, { k: .72 })]); }
     for (const b of S.boats) if (b.land && b.who === 'P') { const P = landLine(0), [d, e] = reise(b, P, dt), q = at(P, d); b.pos = [q[0], q[1]]; items.push([q[1], () => sprite('mov', head(q[2] * e, q[3] * e), 5, q[0], q[1], UM, { k: .95 })]); }
     // Truppen
     for (const m of S.march) {
       const P = m.L, T_ = L_(P).at(-1), d = (m.back ? 1 - m.p : m.p) * T_, all = FL.sum(m.u) + (m.help || 0), n = Math.max(3, Math.min(27, Math.round(all * .5))), sN = Math.round(n * (all - m.u.m) / Math.max(1, all)), c = IDX[m.who]; const q0 = at(P, d); m.pos = [q0[0], q0[1]];
-      for (let i = 0; i < n; i++) { const r = Math.floor(i / 3), e = i % 3 - 1, dd = d - (m.back ? -1 : 1) * r * .95; if (dd < 0 || dd > T_) continue; const q = at(P, dd), l = Math.hypot(q[2], q[3]) || 1, x = q[0] - q[3] / l * e * .75, z = q[1] + q[2] / l * e * .75; items.push([z, () => man(x, z, i < sN ? 5 + c : c, 1.1, now * 11 + i * 2)]); if (i % 6 === 1) torch.push([x, z]); }
+      for (let i = 0; i < n; i++) { const r = Math.floor(i / 3), e = i % 3 - 1, dd = d - (m.back ? -1 : 1) * r * 1.35; if (dd < 0 || dd > T_) continue; const q = at(P, dd), l = Math.hypot(q[2], q[3]) || 1, x = q[0] - q[3] / l * e * 1.05, z = q[1] + q[2] / l * e * 1.05; items.push([z, () => man(x, z, i < sN ? 5 + c : c, 1.1, 1 + now * 6 + i * 2, q[2] * (m.back ? -1 : 1), q[3] * (m.back ? -1 : 1))]); if (i % 6 === 1) torch.push([x, z]); }
       items.push([q0[1] + .01, () => flag(q0[0] + .6, q0[1], m.who, 4, now)]);
     }
     items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
