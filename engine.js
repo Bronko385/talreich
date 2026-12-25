@@ -31,7 +31,7 @@ const FL = (() => {
     weber: { n: 'Weberei', g: 'Handwerk', w: 3, c: c3(130, 45, 4), make: 'tuch', out: 11, from: 'wolle', use: 16, hx: 2.4, hz: 1.9, craft: 1, d: 'Webt Tuch aus Wolle. Handwerker in der Stadt brauchen es.' },
     erzgrube: { n: 'Erzgrube', g: 'Bergbau', w: 7, c: c3(150, 60, 6), make: 'erz', out: 18, hx: 2.2, hz: 2, only: 'berg', d: 'Fördert Erz. Nur auf einem Goldberg.' },
     hammer: { n: 'Hammerwerk', g: 'Bergbau', w: 7, c: c3(180, 70, 8), make: 'eisen', out: 10, from: 'erz', use: 15, hx: 2.2, hz: 1.8, near: '2', wet: 1, craft: 1, d: 'Schmiedet Eisen aus Erz. Wird vom Fluss angetrieben.' },
-    mine: { n: 'Goldmine', g: 'Bergbau', c: c3(110, 35, 3), make: 'gold', out: 28, hx: 2.3, hz: 2, only: 'berg', d: 'Fördert Gold. Nur auf einem Goldberg.' },
+    mine: { n: 'Goldmine', g: 'Bergbau', c: c3(110, 35, 3), make: 'gold', out: 50, hx: 2.3, hz: 2, only: 'berg', d: 'Fördert Gold. Nur auf einem Goldberg.' },
     goldschmied: { n: 'Goldschmied', g: 'Bergbau', w: 8, c: c3(260, 60, 12), make: 'schmuck', out: 3.4, from: 'eisen', use: 3.4, hx: 1.9, hz: 1.8, craft: 1, d: 'Macht aus Eisen kostbaren Schmuck.' },
     speicher: { n: 'Speicher', g: 'Handel', c: c3(60, 35, 0), hx: 1.9, hz: 1.7, d: 'Jede Stufe schafft 300 mehr Platz je Ware.' },
     hafen: { n: 'Hafen', g: 'Handel', c: c3(120, 45, 3), make: 'gold', out: 12, hx: 2.2, hz: 1.7, near: '23', d: 'Bringt Gold und ein weiteres Boot. Muss am Wasser stehen.' },
@@ -190,6 +190,8 @@ const FL = (() => {
     if (d.wet) { const s = segAt(b.x, b.z); if (s >= 0 && lvlAt(o, s) < .35) return 0; r *= (R1(o, 'w', 2) ? 1.2 : 1) * (se === 0 ? 1.15 : 1) * (ice() ? .6 : 1); }
     if (d.craft && R1(o, 'h', 4)) r *= 1.15; if (b.k === 'saege' && S.fire > S.t && W.ter[i].t === 'wald') r *= .3; if (S.siege.some(x => x.i === hub(o)) && i < 5) r = 0; return r;
   }
+  // Jedes Gebäude zahlt am Tag Steuern, größere mehr, zufriedene Bewohner auch
+  const STEUER = 10, hausSteuer = i => STEUER * S.ter[i].b.reduce((a, b) => a + Math.sqrt(b.l), 0) * (.25 + pl(S.ter[i].o).zuf), gebietGold = i => (i < 5 ? 60 + tax(S.ter[i].o) : 14) + hausSteuer(i);
   const tax = who => { const p = pl(who); return CITY[p.city].pop * (.25 + p.zuf) * 1.4 * (R1(who, 'h', 5) ? 1.4 : 1); };
   const needs = who => { const c = pl(who).city, n = CITY[c].pop, o = {}; if (c > 1) o.brot = n / 5; if (c > 2) o.tuch = n / 16; if (c > 3) o.bier = n / 9; if (c > 4) o.schmuck = n / 110; return o; };
   const worth = who => { const p = pl(who); let w = p.gold; for (const k of GK) w += p.g[k] * GOODS[k].p * .8; for (const i of own(who)) { w += W.ter[i].t === 'berg' ? 260 : 180; for (const b of S.ter[i].b) if (b.l) { const c = B[b.k].c, v = (c.gold + c.holz * 3 + c.werkzeug * 14 + (c.eisen || 0) * 17) * .75; w += v * (1 + (b.l > 1 ? 1.5 * GROW * (Math.pow(GROW, b.l - 1) - 1) / (GROW - 1) : 0)); } } S.dams.forEach(d => { if (d.o === who) w += 400 * d.l; }); return Math.round(w + [0, 0, 600, 2200, 5600, 12500][p.city]); };
@@ -251,7 +253,7 @@ const FL = (() => {
   // Was ein Dorf herzugeben hat: je Haus ein Teil der Vorräte
   function schaetze(i) {
     const p = pl(ALL[i]), q = R1(ALL[i], 'h', 6) ? .5 : 1, L = [], W0 = W.ter[i], n = {}; for (const b of S.ter[i].b) { let w = B[b.k].make; if (b.k === 'speicher') w = GK.slice().sort((x, y) => p.g[y] * GOODS[y].p - p.g[x] * GOODS[x].p)[0]; if (!b.l || !w || w === 'gold' || KAMPF.anLand(i, b.x, b.z).x !== b.x) continue; L.push({ k: b.k, w, r: b.k === 'speicher' ? 0 : rate(i, b), m: b.k === 'speicher' ? 60 : 45, x: b.x, z: b.z }); n[w] = (n[w] || 0) + 1; }
-    const H = L.map(h => ({ ...h, f: Math.min((40 + 9 * S.t) / GOODS[h.w].p, Math.max(p.g[h.w] * .3 / n[h.w], i && h.r * .8)) * q / h.m })).filter(h => h.f * h.m >= 4); H.push({ k: 'haupt', w: 'gold', m: 90, x: W0.x, z: W0.z + 3.6, f: Math.min(100 + 25 * S.t, Math.max(20, p.gold * .15)) * q / 90 }); return H;
+    const H = L.map(h => ({ ...h, f: Math.min((40 + 9 * S.t) / GOODS[h.w].p, Math.max(p.g[h.w] * .3 / n[h.w], i && h.r * .8)) * q / h.m })).filter(h => h.f * h.m >= 4); H.push({ k: 'haupt', w: 'gold', m: 90, x: W0.x, z: W0.z + 3.6, f: Math.min(150 + 38 * S.t, Math.max(20, p.gold * .15)) * q / 90 }); return H;
   }
   // Zwei Trupps aus der Reserve und die Bürgerwehr am Rathaus bewachen jeden Hauptort
   function wehr(i) {
@@ -317,8 +319,8 @@ const FL = (() => {
     posten(n, x, z) { if (n !== 0 && n !== 1) return ''; const q = KAMPF.anLand(0, x, z), P = posten(0); S.wehr = P.map((p, m) => m === n ? [q.x, q.z] : [p.x, p.z]); return ''; },
     sally(tac) { const s = S.siege.find(x => x.i === 0), p = pl('P'); if (!s) return ''; if (sum(p.u) < 1) return 'Du hast keine Truppen in Reserve.'; breakSiege(s, { ...p.u }, 'P', tac); return ''; },
     ship(good, n, buy) {
-      const p = pl('P'), bt = boats(); n = Math.floor(n); if (S.siege.some(x => x.i === 0)) return 'Dein Hauptort wird belagert. Niemand kommt hinaus.'; if (S.boats.filter(b => b.who === 'P').length >= bt.n) return 'Alle Boote und Karren sind unterwegs.'; if (n < 1) return 'Es ist nichts geladen.'; const r = boatRoute('P'), land = !r || !r.wet;
-      if (buy) { const c = Math.round(n * S.price[good] * (land ? 1.4 : 1.25)); if (p.gold < c) return 'Dafür reicht dein Gold nicht.'; p.gold -= c; S.price[good] *= Math.pow(1.003, n * GOODS[good].p / 5); } else { if (p.g[good] < n) return 'So viel hast du nicht.'; p.g[good] -= n; stat('handel', n); }
+      const p = pl('P'), bt = boats(); n = Math.min(Math.floor(n), bt.cap); if (!open(GOODS[good])) return 'Diese Ware gibt es noch nicht.'; if (S.siege.some(x => x.i === 0)) return 'Dein Hauptort wird belagert. Niemand kommt hinaus.'; if (S.boats.filter(b => b.who === 'P').length >= bt.n) return 'Alle Boote und Karren sind unterwegs.'; if (n < 1) return 'Es ist nichts geladen.'; const r = boatRoute('P'), land = !r || !r.wet;
+      if (buy) { const c = kaufpreis(good, n, land); if (p.gold < c) return 'Dafür reicht dein Gold nicht.'; p.gold -= c; S.price[good] /= druck(good, n); } else { if (p.g[good] < n) return 'So viel hast du nicht.'; p.g[good] -= n; stat('handel', n); }
       S.boats.push({ id: S.id++, who: 'P', good, n, buy: !!buy, back: !!buy, p: 0, land, r: r && { segs: r.segs, at: r.at } }); emit('ship', { land }); return '';
     },
     sea(good) { const p = pl('P'), n = Math.min(200, Math.floor(p.g[good])); if (!(S.schiff > S.t)) return 'Das Schiff ist schon weitergesegelt.'; if (S.schiffN <= 0) return 'Der Laderaum ist voll.'; const m = Math.min(n, S.schiffN); if (m < 1) return 'Davon hast du nichts.'; p.g[good] -= m; S.schiffN -= m; const g = Math.round(m * GOODS[good].p * 1.6); p.gold += g; emit('sold', { gold: g }); say(`${m} ${GOODS[good].n} für ${g} Gold an das Handelsschiff verkauft.`); stat('handel', m); return ''; },
@@ -340,7 +342,7 @@ const FL = (() => {
     deliver() { const w = S.work.P, p = pl('P'); if (!w || w.done) return ''; let n = 0; for (const k in GWC) { const x = Math.min(GWC[k] - w.in[k], Math.floor(have(p, k) * (k === 'gold' ? .9 : 1))); if (x > 0) { w.in[k] += x; n += x; if (k === 'gold') p.gold -= x; else p.g[k] -= x; } } if (!n) return 'Du hast nichts, was noch gebraucht wird.'; emit('build', { x: w.x, z: w.z }); return ''; },
     rise() { const p = pl('P'); if (!p.lord) return ''; if (S.t - p.lordT < 4) return 'Dafür ist es noch zu früh. Sammle erst Kräfte.'; if (p.riseT > S.t) return 'Nach dem letzten Versuch müssen deine Leute erst Mut fassen.'; return rise('P') ? '' : 'Der Aufstand ist gescheitert.'; },
     urlaub(n) { if (n > 10 - S.vac.used) return 'So viele Urlaubstage hast du nicht mehr.'; if (S.march.some(m => m.who === 'P' || S.ter[m.i].o === 'P') || S.siege.some(x => x.i === 0 || x.by === 'P')) return 'Solange gekämpft wird, geht das nicht.'; S.vac.used += n; S.vac.until = S.t + n; return ''; },
-    crew() { const c = crewC(), p = pl('P'); if (!c) return 'Mehr als vier Bautrupps gibt es nicht.'; if (week() < 3) return 'Ab Woche 3 möglich.'; if (p.gold < c) return 'Dafür reicht dein Gold nicht.'; p.gold -= c; S.crew = crews() + 1; return ''; },
+    crew() { const c = crewC(), p = pl('P'); if (!c) return 'Mehr als vier Bautrupps gibt es nicht.'; if (week() < 2) return 'Ab Woche 2 möglich.'; if (p.gold < c) return 'Dafür reicht dein Gold nicht.'; p.gold -= c; S.crew = crews() + 1; return ''; },
     task(i) { const t = S.tasks[i]; if (!t?.ok) return ''; const g = 60 + 20 * week(); pl('P').gold += g; honor('P', .7); emit('gain', { good: 'gold', n: g }); S.tasks.splice(i, 1); stat('aufgabe'); return ''; },
     auto(good, keep) { S.auto = good ? { good, keep } : null; },
   };
@@ -351,6 +353,8 @@ const FL = (() => {
   const queue = () => own('P').flatMap(i => S.ter[i].b.filter(b => b.q)).sort((a, b) => a.q - b.q), beginn = b => { if (own('P').some(i => S.ter[i].b.includes(b))) stat('bau'); b.t0 = S.t; b.end = S.t + BT[b.l]; delete b.q; delete b.qc; };
   // Ist kein Trupp frei, lässt sich je Trupp ein Bau vormerken
   const baubar = () => busy() < crews() || queue().length < crews();
+  // So weit fällt der Preis nach einem Verkauf. Beim Einkauf steigt er genauso, und Einkaufen kostet immer mehr, als der Weiterverkauf bringt.
+  const druck = (g, n) => Math.pow(.9965, n * GOODS[g].p / 5), kaufpreis = (g, n, land) => Math.round(n * S.price[g] * (1 + 1 / druck(g, n)) / 2 * Math.max(land ? 1.4 : 1.25, 1.1 * sellF('P', land)));
   const crews = () => S.crew || 2, crewC = () => crews() > 3 ? 0 : crews() > 2 ? 14000 : 3000;
   const boats = () => ({ n: 2 + num('P', 'hafen'), cap: Math.round((150 + 30 * count('P', 'hafen')) * (R1('P', 'h', 2) ? 1.5 : 1)) });
   const sellF = (who, land) => (1 + (R1(who, 'h', 1) ? .08 : 0) + (R1(who, 'h', 8) ? .15 : 0) + (hasOrt(who, 'leucht') ? .12 : 0) + (law('markt') ? .15 : 0) + (S.fair > S.t ? .3 : 0) + (who === 'P' && S.deal.markt > S.t ? .15 : 0)) * (land && !(ice() && R1(who, 'h', 7)) ? .85 : 1);
@@ -467,7 +471,7 @@ const FL = (() => {
       const p = pl(who), me = who === 'P', q = me ? 1 : S.diff, sp = me ? (S.deal.fest > S.t ? 1.6 : 1) : (p.bo || 1) * q; if (p.out || me && vac) continue; const hold = me ? (R1('P', 'h', 3) ? 2 : 1) : 1, sg = S.siege.some(x => x.i === hub(who));
       const n12 = Math.max(0, own(who).length - 12), inc = n => { n *= 1 - Math.min(.6, n12 * .04); if (p.lord && pl(p.lord)) { pl(p.lord).gold += n * .2; n *= .8; } return n; };
       for (const i of own(who)) {
-        const t = S.ter[i], add = (k, n, mx) => { if (k === 'gold') n = inc(n); if (me) t.pend[k] = Math.max(t.pend[k] || 0, Math.min(mx, (t.pend[k] || 0) + n)); else give(who, k, n); }, g0 = (i < 5 ? (sg ? 0 : 60 + tax(who)) : 14) * (me ? 1 : sp); add('gold', g0 * dt, g0 * hold);
+        const t = S.ter[i], add = (k, n, mx) => { if (k === 'gold') n = inc(n); if (me) t.pend[k] = Math.max(t.pend[k] || 0, Math.min(mx, (t.pend[k] || 0) + n)); else give(who, k, n); }, g0 = (sg && i < 5 ? 0 : gebietGold(i)) * (me ? 1 : sp); add('gold', g0 * dt, g0 * hold);
         const mk = { gold: g0 * hold }; for (const b of t.b) { const r0 = rate(i, b); if (!r0) continue; let r = r0 * sp * dt; const d = B[b.k], mx = mk[d.make] = (mk[d.make] || 0) + r0 * hold; if (me && (t.pend[d.make] || 0) >= mx) continue; if (d.from) { const need = r * d.use / d.out, has = Math.min(need, p.g[d.from]); r *= need ? has / need : 1; p.g[d.from] -= has; } add(d.make, r, mx); }
         for (const b of t.b) if (b.q && !me) beginn(b); else if (b.end && S.t >= b.end) { b.l++; b.end = 0; emit('built', { x: b.x, z: b.z, me }); if (me) say(`${B[b.k].n} in ${NAMES[i]} ist fertig${b.l > 1 ? `, Stufe ${b.l}` : ''}.`); }
       }
@@ -489,7 +493,7 @@ const FL = (() => {
     for (const k of GK) S.price[k] += (GOODS[k].p * (1 + .12 * Math.sin(S.t * .9 + k.length * 2 + k.charCodeAt(0))) * (se === 3 && FOOD.includes(k) ? 1.6 : se === 2 && k === 'getreide' ? .8 : 1) - S.price[k]) * Math.min(1, .9 * dt);
     for (const b of S.boats) {
       b.stuck = !b.land && b.r && !(b.who === 'P' && R1('P', 'w', 6)) && b.p > .04 && b.p < .9 && b.r.segs.some(s => S.lvl[s] < .24); if (b.stuck) continue; b.p += dt / bootZeit(b.land);
-      if (b.p >= 1 && !b.back) { if (b.who === 'P') { const g = GOODS[b.good], drop = Math.pow(.995, b.n * g.p / 5), s = Math.round(b.n * S.price[b.good] * (1 + drop) / 2 * sellF('P', b.land)); S.price[b.good] *= drop; pl('P').gold += s; S.stat.verkauft = 1; emit('sold', { gold: s }); b.auto || say(`${b.n} ${g.n} für ${s} Gold verkauft.`); } b.back = true; b.p = 0; b.n = 0; }
+      if (b.p >= 1 && !b.back) { if (b.who === 'P') { const g = GOODS[b.good], drop = druck(b.good, b.n), s = Math.round(b.n * S.price[b.good] * (1 + drop) / 2 * sellF('P', b.land)); S.price[b.good] *= drop; pl('P').gold += s; S.stat.verkauft = 1; emit('sold', { gold: s }); b.auto || say(`${b.n} ${g.n} für ${s} Gold verkauft.`); } b.back = true; b.p = 0; b.n = 0; }
       else if (b.p >= 1) { if (b.buy && b.n) { const n = Math.round(give('P', b.good, b.n)); emit('gain', { good: b.good, n }); say(`Die Ladung ist da: ${n} ${GOODS[b.good].n}.`); } b.done = true; }
     } S.boats = S.boats.filter(b => !b.done);
     if (S.auto && !vac && S.boats.filter(b => b.who === 'P').length < boats().n) { const a = S.auto, n = Math.min(boats().cap, Math.floor(pl('P').g[a.good] - a.keep)); if (n >= 25 && !A.ship(a.good, n)) S.boats.at(-1).auto = 1; }
@@ -516,6 +520,6 @@ const FL = (() => {
   /* ---------- Verwalter: spielt beim Vorspringen für den Spieler ---------- */
   function deputy() { }
   const forecast = () => { const o = []; for (let i = 0; i < 2; i++) { const w = week() + i; if (w < 13) o.push([w, Math.round(clamp(seaWater((w - 1) * 7 + 1) / 1, 0, 1) * 100)]); } return o; };
-  return { KAMPF, queue, baubar, bootZeit, marsch, marschweg, lage_: lage, flussweg, reichweite, raubNein, angriffNein, schaetze, wehr, posten, palMax, PALC, palTrifft, DAYS, PROD, GOODS, GK, TYPE, NAMES, NAME, SEASON, B, BK, BT, MAXL, U, UK, TAC, AI, ALL, EV, Q, GOAL, TASK, A, HUBR, FO, foCost, foTime, foSpeed, HL, ORT, ORTE, ortAt, hasOrt, LAW, GW, GWC, CITY, CHRON, WEEK, REG, shut, raub, score, PTS, table, ruhm, live, leader, vassals, rank, week, season, ice, open, day, fresh, step, deals, worth, rate, tax, needs, cost, damCost, can, have, cap, night, own, hub, frontier, defence, power, beats, clamp, waterOf, damHurts, boatRoute, boats, busy, crews, crewC, count, num, garr, away, sum, zero, troopMax, troops, sold, wacht, slots, settleCost, settleTime, canPlace, spots, bestSpot, terAt, cell, segAt, down, line, path, durOf, pl, law, sellF, workP, forecast, deputy, W, get S() { return S; }, set S(x) { S = x; if (x) { x.heim ??= []; x.kampf ??= null; x.droht ??= null; } B.werk ??= { hx: 4.3, hz: 3, c: {}, n: 'Großes Werk' }; }, take() { const o = out; out = []; return o; } };
+  return { KAMPF, STEUER, gebietGold, druck, kaufpreis, queue, baubar, bootZeit, marsch, marschweg, lage_: lage, flussweg, reichweite, raubNein, angriffNein, schaetze, wehr, posten, palMax, PALC, palTrifft, DAYS, PROD, GOODS, GK, TYPE, NAMES, NAME, SEASON, B, BK, BT, MAXL, U, UK, TAC, AI, ALL, EV, Q, GOAL, TASK, A, HUBR, FO, foCost, foTime, foSpeed, HL, ORT, ORTE, ortAt, hasOrt, LAW, GW, GWC, CITY, CHRON, WEEK, REG, shut, raub, score, PTS, table, ruhm, live, leader, vassals, rank, week, season, ice, open, day, fresh, step, deals, worth, rate, tax, needs, cost, damCost, can, have, cap, night, own, hub, frontier, defence, power, beats, clamp, waterOf, damHurts, boatRoute, boats, busy, crews, crewC, count, num, garr, away, sum, zero, troopMax, troops, sold, wacht, slots, settleCost, settleTime, canPlace, spots, bestSpot, terAt, cell, segAt, down, line, path, durOf, pl, law, sellF, workP, forecast, deputy, W, get S() { return S; }, set S(x) { S = x; if (x) { x.heim ??= []; x.kampf ??= null; x.droht ??= null; } B.werk ??= { hx: 4.3, hz: 3, c: {}, n: 'Großes Werk' }; }, take() { const o = out; out = []; return o; } };
 })();
 if (typeof module !== 'undefined') module.exports = FL;
