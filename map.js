@@ -98,31 +98,39 @@ void main(){
     c.width = c.height = 0;
   }
   // Scharfe Kacheln werden erst geladen, wenn man nah herangeht
-  // Laden und Entpacken laufen in einem eigenen Arbeiter (auf iOS bremst das Entpacken sonst jedes Mal das Bild).
-  // Hochgeladen wird im Ruhezustand je Bild eine Kachel, beim Schieben nur jedes sechste Bild. Der Ring um die Ansicht kommt vorab, wenn alles stillsteht.
-  let frei = 1, arb = null, nr = 0; const warten = new Map(), VORRAT = 16;
-  try { arb = new Worker(URL.createObjectURL(new Blob(['onmessage=async e=>{const [n,u]=e.data;try{const r=await fetch(u);if(!r.ok)throw 0;const b=await createImageBitmap(await r.blob());postMessage([n,b],[b])}catch(x){postMessage([n,null])}}'], { type: 'text/javascript' }))); arb.onmessage = e => { const [n, b] = e.data; warten.get(n)?.(b); warten.delete(n); }; arb.onerror = () => { arb = null; for (const f of warten.values()) f(null); warten.clear(); }; } catch { arb = null; }
-  function holen(t, src) {
-    if (t.lad) return; t.lad = true; const url = new URL(src, location.href).href, alt = () => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-    const p = arb ? new Promise(ok => { warten.set(++nr, ok); arb.postMessage([nr, url]); }).then(b => b || alt()) : alt();
-    p.then(b => { if (t.tot) { b.close?.(); return; } t.bm = b; t.lad = false; }, () => setTimeout(() => { t.lad = false; }, 2000));
+  // Laden, Entpacken und das Einsetzen der Dämme laufen in einem eigenen Arbeiter. Er liefert fertige Streifen aus Bildpunkten,
+  // davon geht je Bild nur einer auf die Grafikkarte. Eine ganze Kachel auf einmal hielt das iPhone 30 bis 60 ms an.
+  const KW = 1728, KH = 1080, STR = 8, VORRAT = 16, SH = KH / STR; let frei = 1, arb = null, nr = 0; const warten = new Map();
+  const ARBEITER = `const K=new Map();let c,x;const hol=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return createImageBitmap(await r.blob())};
+let kette=Promise.resolve();onmessage=e=>{kette=kette.then(()=>tu(e.data))};
+async function tu([n,u,D]){try{if(!c){c=new OffscreenCanvas(${KW},${KH});x=c.getContext('2d',{willReadFrequently:true})}
+const b=await hol(u);x.drawImage(b,0,0);b.close();for(const [q,l,o,w,h] of D){if(!K.has(q))K.set(q,await hol(q));x.drawImage(K.get(q),l,o,w,h)}
+const S=[];for(let i=0;i<${STR};i++){const d=x.getImageData(0,i*${SH},${KW},${SH}).data;S.push(new Uint8Array(d.buffer))}postMessage([n,S],S.map(s=>s.buffer))}catch(f){postMessage([n,null])}}`;
+  try { arb = window.OffscreenCanvas && new Worker(URL.createObjectURL(new Blob([ARBEITER], { type: 'text/javascript' }))); if (arb) { arb.onmessage = e => { const [n, b] = e.data; warten.get(n)?.(b); warten.delete(n); }; arb.onerror = () => { arb = null; for (const f of warten.values()) f(null); warten.clear(); }; } } catch { arb = null; }
+  const daemme = (x, y) => W.damr.map((r, j) => [r, damImg(j)]).filter(([[l, o, w, h], i]) => i && l < (x + 1) / 4 && l + w > x / 4 && o < (y + 1) / 6 && o + h > y / 6).map(([[l, o, w, h], i]) => [i, (l * 4 - x) * KW, (o * 6 - y) * KH, w * 4 * KW, h * 6 * KH]);
+  function holen(t, src, x, y) {
+    if (t.lad) return; t.lad = true; const url = new URL(src, location.href).href, st = stamp, D = daemme(x, y);
+    // Ersatzweg für Browser ohne Zeichnen im Arbeiter
+    const alt = () => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }).then(i => { const c = document.createElement('canvas'); c.width = KW; c.height = KH; const q = c.getContext('2d'); q.drawImage(i, 0, 0); for (const d of D) q.drawImage(...d); return [c]; });
+    const p = arb ? new Promise(ok => { warten.set(++nr, ok); arb.postMessage([nr, url, D.map(([i, ...r]) => [i.src, ...r])]); }).then(b => b || alt()) : alt();
+    p.then(b => { t.lad = false; if (!t.tot && st === stamp) { t.bm = b; t.n = 0; t.bs = st; } }, () => setTimeout(() => { t.lad = false; }, 2000));
   }
   function tile(x, y) {
     const k = x + '' + y; let t = tiles.get(k); if (!t) { t = { st: -1, u: 0 }; tiles.set(k, t); } t.u = bild;
     if (t.st !== stamp) {
-      if (!t.bm) holen(t, `img/${pre()}t${k}.webp`);
-      else if (frei > 0) {
-        frei--; let c = t.bm; const D = W.damr.map((r, j) => [r, damImg(j)]).filter(([[l, o, w, h], i]) => i && l < (x + 1) / 4 && l + w > x / 4 && o < (y + 1) / 6 && o + h > y / 6);
-        if (D.length) { c = document.createElement('canvas'); c.width = 1728; c.height = 1080; const q = c.getContext('2d'); q.drawImage(t.bm, 0, 0); for (const [[l, o, w, h], i] of D) q.drawImage(i, (l * 4 - x) * 1728, (o * 6 - y) * 1080, w * 6912, h * 6480); }
-        gl.activeTexture(gl.TEXTURE0); t.t = t.t || newTex(0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c); t.st = stamp; if (D.length) c.width = c.height = 0; t.bm.close?.(); t.bm = null;
+      if (t.bm && t.bs !== stamp) t.bm = null; if (!t.bm) holen(t, `img/${pre()}t${k}.webp`, x, y);
+      else while (t.bm && frei > 0) {
+        frei--; const s = t.bm[t.n]; gl.activeTexture(gl.TEXTURE0); if (!t.t) { t.t = newTex(0); gl.bindTexture(gl.TEXTURE_2D, t.t); if (gl.texStorage2D) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, KW, KH); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, KW, KH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); } else gl.bindTexture(gl.TEXTURE_2D, t.t);
+        if (s instanceof Uint8Array) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, t.n * SH, KW, SH, gl.RGBA, gl.UNSIGNED_BYTE, s); else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, s);
+        t.bm[t.n] = null; if (++t.n >= t.bm.length) { t.bm = null; t.st = stamp; t.da = true; }
       }
     }
-    return t.t ? t : null;
+    return t.da ? t : null;
   }
-  let bild = 0, ruhe = 0, lx = 0, ly = 0, lz = 0, fertig = false;   // laufende Bildnummer; gerade sichtbare Kacheln werden nie weggeworfen
+  let bild = 0, ruhe = 0, lx = 0, ly = 0, lz = 0, fertig = false, eilig = true;   // laufende Bildnummer; gerade sichtbare Kacheln werden nie weggeworfen
   const spanne = (a, b, c, d) => { const L = []; for (let y = Math.max(0, Math.floor(b * 6)); y <= Math.min(5, Math.floor(d * 6)); y++) for (let x = Math.max(0, Math.floor(a * 4)); x <= Math.min(3, Math.floor(c * 4)); x++) L.push([x, y]); return L; };
-  function ring(a, b, c, d) { const rx = (c - a) * .6, ry = (d - b) * .45, m = [(a + c) * 2, (b + d) * 3]; for (const [x, y] of spanne(a - rx, b - ry, c + rx, d + ry).sort((p, q) => Math.hypot(p[0] + .5 - m[0], p[1] + .5 - m[1]) - Math.hypot(q[0] + .5 - m[0], q[1] + .5 - m[1])).slice(0, VORRAT)) { const t = tiles.get(x + '' + y); if (t && t.st === stamp) { t.u = bild; continue; } tile(x, y); break; } }
-  function weg(k, t) { if (t.t && gl) gl.deleteTexture(t.t); t.bm?.close?.(); t.tot = true; tiles.delete(k); }
+  function ring(a, b, c, d) { const rx = (c - a) * .6, ry = (d - b) * .45, m = [(a + c) * 2, (b + d) * 3]; for (const [x, y] of spanne(a - rx, b - ry, c + rx, d + ry).sort((p, q) => Math.hypot(p[0] + .5 - m[0], p[1] + .5 - m[1]) - Math.hypot(q[0] + .5 - m[0], q[1] + .5 - m[1])).slice(0, VORRAT)) { const t = tiles.get(x + '' + y); if (t && t.st === stamp) { t.u = bild; continue; } if (t?.lad) { t.u = bild; break; } tile(x, y); break; } }
+  function weg(k, t) { if (t.t && gl) gl.deleteTexture(t.t); t.tot = true; tiles.delete(k); }
   function trim() { if (tiles.size <= VORRAT) return; const L = [...tiles].filter(e => e[1].u !== bild).sort((a, b) => a[1].u - b[1].u); while (tiles.size > VORRAT && L.length) weg(...L.shift()); }
   /* ---- Besitzfarben und Grenzen ---- */
   let pol = null;
@@ -197,8 +205,8 @@ void main(){
     clampCam(); if (shake > 0) shake -= dt; const sx = shake > 0 ? Math.sin(now * 60) * shake * 5 : 0, T = still ? 0 : now;
     if (gl) {
       gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, prog.buf); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.viewport(0, 0, gl$.width, gl$.height); gl.uniform2f(U.uR, gl$.width, gl$.height); gl.uniform3f(U.uC, cam.x + sx / cam.z, cam.y, cam.z * dpr); gl.uniform1f(U.uT, T % 600); gl.uniform1f(U.uN, N); gl.uniform1f(U.uD, dusk); gl.uniform1f(U.uS, V.build ? .55 : 1); gl.uniform1f(U.uI, iceK); gl.uniform1fv(U.uW, lvl);
-      const nah = cam.z * dpr > 3300, K = [], [a, b] = inv(0, 0), [c, d] = inv(vw, vh); let voll = nah && !(shake > 0) && a >= 0 && b >= 0 && c <= 1 && d <= 1; bild++; ruhe = cam.x === lx && cam.y === ly && cam.z === lz ? ruhe + 1 : 0; lx = cam.x; ly = cam.y; lz = cam.z; frei = ruhe || bild % 6 === 0 ? 1 : 0;
-      if (nah) { for (const [x, y] of spanne(a, b, c, d)) { const t = tile(x, y); if (t) K.push([t, x, y]); else voll = false; } if (ruhe > 12 && frei > 0 && bild % 4 === 0) ring(a, b, c, d); trim(); } fertig = !nah || K.length === spanne(a, b, c, d).length;
+      const nah = cam.z * dpr > 3300, K = [], [a, b] = inv(0, 0), [c, d] = inv(vw, vh); let voll = nah && !(shake > 0) && a >= 0 && b >= 0 && c <= 1 && d <= 1; bild++; ruhe = cam.x === lx && cam.y === ly && cam.z === lz ? ruhe + 1 : 0; lx = cam.x; ly = cam.y; lz = cam.z; frei = eilig ? STR : ruhe ? 2 : 1;
+      if (nah) { for (const [x, y] of spanne(a, b, c, d)) { const t = tile(x, y); if (t) K.push([t, x, y]); else voll = false; } if (voll && frei > 0) ring(a, b, c, d); trim(); } fertig = !nah || K.length === spanne(a, b, c, d).length;
       if (!voll) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.tD); gl.uniform4f(U.uL, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); }   // unter lauter scharfen Kacheln wäre die grobe Karte doppelte Arbeit
       if (K.length) { gl.enable(gl.SCISSOR_TEST); for (const [t, x, y] of K) { const p = scr([x / 4, y / 6]), q = scr([(x + 1) / 4, (y + 1) / 6]), l = Math.round((p[0] - sx) * dpr), r = Math.round((q[0] - sx) * dpr), o = Math.round(p[1] * dpr), u = Math.round(q[1] * dpr); gl.scissor(l, gl$.height - u, r - l, u - o); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform4f(U.uL, x / 4, y / 6, .25, 1 / 6); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.disable(gl.SCISSOR_TEST); }
     }
@@ -250,5 +258,5 @@ void main(){
   function go(x, z, zoom, sheet = 0) { const zz = Math.max(minZ(), Math.min(3600, zoom || cam.z)), p = uv(x, z), cy = wide ? vh / 2 : (inset.t + (vh - Math.max(inset.b, sheet))) / 2, cx = wide && sheet ? vw / 2 + 190 : vw / 2; const hx = vw / 2 / zz, H = zz * ASP; cam.to = { z: zz, x: Math.max(hx, Math.min(1 - hx, p[0] - (cx - vw / 2) / zz)), y: Math.max((vh / 2 - inset.t) / H, Math.min(1 - (vh / 2 - inset.b) / H, p[1] - (cy - vh / 2) / H)) }; }
   return { ASP, load, size, draw, get grob() { return grob; }, set grob(v) { grob = v; size(); }, get gpu() { return !!gl; },
     // Hinter dem Ladebild: warten, bis die Ansicht scharf ist und die Grafikkarte alles übernommen hat (höchstens 5 Sekunden)
-    async bereit() { if (cam.to) { Object.assign(cam, { x: cam.to.x, y: cam.to.y, z: cam.to.z, to: null }); clampCam(); } const ende = performance.now() + 5000, b0 = bild, pause = () => new Promise(r => setTimeout(r, 30)); while (gl && performance.now() < ende && !(fertig && bild > b0 + 12)) await pause(); if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); const b1 = bild; while (gl && performance.now() < ende && bild < b1 + 6) await pause(); }, cam, scr, inv, uv, hgt, world, COL, setDams, setSeason, get sea() { return sea; }, setOwners(t) { lastTer = t; setOwners(t); }, clampCam, minZ, burst, puff, go, rain(s) { rain = s; }, shake(s) { if (!still) { shake = s; flash = .3; } }, fx$, get vw() { return vw; }, get vh() { return vh; }, get wide() { return wide; }, zoom(f, x, y) { const a = inv(x, y); cam.z *= f; clampCam(); const b = inv(x, y); cam.x += a[0] - b[0]; cam.y += a[1] - b[1]; cam.to = null; clampCam(); } };
+    async bereit() { if (cam.to) { Object.assign(cam, { x: cam.to.x, y: cam.to.y, z: cam.to.z, to: null }); clampCam(); } const ende = performance.now() + 5000, b0 = bild, pause = () => new Promise(r => setTimeout(r, 30)); while (gl && performance.now() < ende && !(fertig && bild > b0 + 12)) await pause(); if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); const b1 = bild; while (gl && performance.now() < ende && bild < b1 + 6) await pause(); eilig = false; }, cam, scr, inv, uv, hgt, world, COL, setDams, setSeason, get sea() { return sea; }, setOwners(t) { lastTer = t; setOwners(t); }, clampCam, minZ, burst, puff, go, rain(s) { rain = s; }, shake(s) { if (!still) { shake = s; flash = .3; } }, fx$, get vw() { return vw; }, get vh() { return vh; }, get wide() { return wide; }, zoom(f, x, y) { const a = inv(x, y); cam.z *= f; clampCam(); const b = inv(x, y); cam.x += a[0] - b[0]; cam.y += a[1] - b[1]; cam.to = null; clampCam(); } };
 })();
