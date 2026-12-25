@@ -453,9 +453,10 @@
   async function boot() {
     const bar = s => LADE.sagt(`Dein Tal holt auf: Tag ${Math.min(84, Math.floor(s.t) + 1)}`);
     // Karte und Server gleichzeitig: Jahreszeit und Dämme sind vom letzten Besuch bekannt, Abweichungen holt MAP.jahr() nach
+    const kommt = NET.start(bar); kommt.catch(() => { }); await LADE.steht;
     const dl = s => s.dams.map(d => d.o && !d.end ? (d.open ? 1 : 2) : 0), jz = s => Math.min(3, Math.floor(s.t / 21)), alt = NET.cached()?.S; MAP.size();
     const karte = MAP.load(q => LADE.set(.1 + q * .7), alt ? jz(alt) : 0, alt?.dams ? dl(alt) : [0, 0, 0, 0, 0], [W.ter[0].x + (MAP.wide ? 0 : 3.5), W.ter[0].z, MAP.wide ? 2400 : 1800]).catch(e => e || Error());
-    let got; try { got = await NET.start(bar); } catch (e) { console.error(e); LADE.halt(`${e.message || 'Keine Verbindung zum Server.'} Bitte lade die Seite neu.`); return; }
+    let got; try { got = await kommt; } catch (e) { console.error(e); LADE.halt(`${e.message || 'Keine Verbindung zum Server.'} Bitte lade die Seite neu.`); return; }
     const old = got.old && got.old.ter?.length === W.ter.length ? got.old : null;
     try { const e = await karte; if (e) throw e; await MAP.jahr(jz(got.S), dl(got.S)); } catch (e) { console.error(e); LADE.halt('Die Karte konnte nicht geladen werden. Bitte lade die Seite neu.'); return; }
     LADE.set(.9);
