@@ -430,13 +430,13 @@
   }
   let t0 = 0, tick = 0, sv = 0;
   // Flüssigkeit beim Schieben: Mittelwerte gehen mit dem nächsten Abruf zum Server (nur Zahlen). Kommt das Gerät nicht nach, wird die Karte etwas gröber gemalt, aber nur, wenn das wirklich hilft.
-  let kx = 0, ky = 0, war = false, M = null, probe = null; const leer = () => ({ n: 0, ms: 0, lang: 0, sehr: 0, karte: 0, schild: 0 });
+  let kx = 0, ky = 0, war = false, M = null, probe = null; const leer = () => ({ n: 0, ms: 0, lang: 0, sehr: 0, max: 0, karte: 0, schild: 0 }); let da = 0;
   function messe(zieht, ms, karte, schild) {
-    if (!zieht || ms > 400 || document.hidden) return; for (const m of [M ??= leer(), probe ??= leer()]) { m.n++; m.ms += ms; m.lang += ms > 20; m.sehr += ms > 40; m.karte += karte; m.schild += schild; }
-    if (probe.n >= 90) { const t = probe.ms / probe.n; probe = null; if (stufe.fest) return; if (stufe.vor && t > stufe.vor * .88) { MAP.grob = stufe.alt; stufe.fest = true; } else if (t > 21 && MAP.grob > .7) { stufe.vor = t; stufe.alt = MAP.grob; MAP.grob = MAP.grob === 1 ? .82 : .68; } else stufe.fest = MAP.grob < 1; }
+    if (!zieht || ms > 400 || document.hidden) return; for (const m of [M ??= leer(), probe ??= leer()]) { m.n++; m.ms += ms; m.lang += ms > 20; m.sehr += ms > 40; m.max = Math.max(m.max, ms); m.karte += karte; m.schild += schild; }
+    if (probe.n >= 90) { const t = probe.ms / probe.n, zaeh = probe.lang > 45; probe = null; if (stufe.fest || performance.now() - da < 6000) return; if (stufe.vor && t > stufe.vor * .88) { MAP.grob = stufe.alt; stufe.fest = true; } else if (zaeh && t > 21 && MAP.grob > .7) { stufe.vor = t; stufe.alt = MAP.grob; MAP.grob = MAP.grob === 1 ? .82 : .68; } else stufe.fest = MAP.grob < 1; }
   }
   const stufe = { vor: 0, alt: 1, fest: false };
-  NET.st.mess = () => { if (!M || M.n < 20) return; const m = M, r = v => Math.round(v / m.n * 10) / 10; M = null; return { n: m.n, ms: r(m.ms), lang: Math.round(m.lang / m.n * 100), sehr: Math.round(m.sehr / m.n * 100), karte: r(m.karte), schild: r(m.schild), grob: MAP.grob, gpu: +MAP.gpu, z: Math.round(MAP.cam.z) }; };
+  NET.st.mess = () => { if (!M || M.n < 20) return; const m = M, r = v => Math.round(v / m.n * 10) / 10; M = null; return { n: m.n, ms: r(m.ms), lang: Math.round(m.lang / m.n * 100), sehr: Math.round(m.sehr / m.n * 100), max: Math.round(m.max), seit: Math.round((performance.now() - da) / 1000), karte: r(m.karte), schild: r(m.schild), grob: MAP.grob, gpu: +MAP.gpu, z: Math.round(MAP.cam.z) }; };
   function frame(ts) {
     requestAnimationFrame(frame); const raw = (ts - t0) / 1000 || 0, dt = Math.min(.1, raw); t0 = ts; if (ui.catch) return;
     sv += dt; if (sv > (NET.test && ui.sp ? 2 : 15)) { sv = 0; if (!document.hidden) NET.poll(); } const a = performance.now(); MAP.draw(S, dt, ts / 1000, { sel: ui.sel, moor: ui.moor, dock: ufer() }); const b = performance.now(); jetzt = ts / 1000; const zieht = MAP.cam.x !== kx || MAP.cam.y !== ky; kx = MAP.cam.x; ky = MAP.cam.y; schilder(zieht); messe(zieht && war, raw * 1000, b - a, performance.now() - b); war = zieht; tick += dt; if (tick > .25) { tick = 0; render(); }
@@ -448,7 +448,7 @@
     try { await MAP.load(q => { $('#load i').style.width = 4 + q * 96 + '%'; }, Math.min(3, Math.floor(got.S.t / 21))); } catch (e) { console.error(e); $('#load').innerHTML = '<p>Die Karte konnte nicht geladen werden. Bitte lade die Seite neu.</p>'; return; }
     MAP.size(); { const q = MAP.uv(W.ter[0].x, W.ter[0].z); MAP.cam.z = 1500; MAP.cam.x = q[0]; MAP.cam.y = q[1]; } MAP.clampCam();
     NET.st.ev.length = 0; begin(got.S); if (got.S.begun === false) beginne(); else { heim(); if (old && old.t < S.t && S.start === old.start) report({ t: old.t, gold: old.pl.P.gold, n: old.ter.filter(t => t.o === 'P').length }); }
-    requestAnimationFrame(frame); $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 650); let away = 0; const comeBack = () => { if (document.hidden) return; if (away && Date.now() - away > 30 * 6e4) location.reload(); else NET.poll(); away = 0; };   // Zurück aus dem Hintergrund: Stand holen, nach langer Pause ganz neu laden
+    requestAnimationFrame(frame); await MAP.bereit(); da = performance.now(); M = probe = null; $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 650); let away = 0; const comeBack = () => { if (document.hidden) return; if (away && Date.now() - away > 30 * 6e4) location.reload(); else NET.poll(); away = 0; };   // Zurück aus dem Hintergrund: Stand holen, nach langer Pause ganz neu laden
     document.addEventListener('visibilitychange', () => { if (document.hidden) { away = Date.now(); save(); } else comeBack(); }); addEventListener('pageshow', comeBack); addEventListener('focus', comeBack); addEventListener('online', comeBack);
     for (const e of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(e, x => x.preventDefault(), { passive: false });   // kein Seiten-Zoom, Karten-Zoom läuft über eigene Gesten
     window.__fl = { ui, ACT, render, events, run, get S() { return S; } };
