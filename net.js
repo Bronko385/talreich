@@ -32,7 +32,7 @@ const NET = (() => {
 
   // Aktionen: lokal sofort zeigen, dann an den Server. Fehler kommen als Meldung zurück.
   // Planbare Aktionen zeigen ihre Wirkung (Münzen, Klang) sofort; der Server schickt sie dann nicht noch einmal.
-  const NOW = new Set(['collect', 'build', 'upgrade', 'raze', 'research', 'settle', 'recruit', 'garrison', 'kasse', 'kauf', 'task', 'crew', 'damBuild', 'damUp', 'gate', 'ship', 'work', 'deliver', 'palisade', 'posten']), realTake = FL.take;
+  const NOW = new Set(['collect', 'build', 'upgrade', 'raze', 'absagen', 'research', 'settle', 'recruit', 'garrison', 'kasse', 'kauf', 'task', 'crew', 'damBuild', 'damUp', 'gate', 'ship', 'work', 'deliver', 'palisade', 'posten']), realTake = FL.take;
   let depth = 0;
   for (const n of Object.keys(FL.A)) {
     const f = FL.A[n];

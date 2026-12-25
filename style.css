@@ -408,3 +408,7 @@ body.start #ue{display:none}body.start #quest{left:12px!important;bottom:calc(20
 body.gefecht :is(#top, #tr, #marks, #quest, #ue, #sheet, #speed) { visibility: hidden; } body.gefecht #quest *, body.gefecht #marks * { visibility: hidden; } body.gefecht #toasts { top: calc(80px + env(safe-area-inset-top)); } body.gefecht #toasts > :not(.bad) { display: none; }
 #tr .rot { background: linear-gradient(#93330f, #6e240a); border-color: #f0a56e; color: #fff5e0; } #tr .rot .i { color: #ffd9b0; }
 @media (max-height: 700px) { .gef .kk > .i { display: none; } #gf { padding: 9px; } .gef .kb { min-height: 44px; margin-top: 7px; } .gef .kw { padding: 3px 2px; } }
+/* Verkauf am Boot: Ware antippen, Menge wählen (0.7.2) */
+.vk{border-top:1px solid var(--ln)}.vk .gb{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.vk .gb b{display:block;font:700 16.5px/1.2 var(--head)}.vk .gb small{display:block;font-size:14px;line-height:1.25;color:var(--mt)}
+.vk.an2{background:#f0c4681f;border:1.5px solid #d8b765;border-radius:16px;padding:0 9px 10px;margin:5px -6px}.vk.an2+.vk{border-top:0}
+.vmg{display:grid;gap:8px}.vmg>div{display:flex;gap:8px;align-items:stretch}.vmg>div .st{flex:1}.vmg .st{justify-content:space-between}.vmg p.dn{margin:0;color:#ffc48a}.vmg .bt.ab{width:100%}

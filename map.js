@@ -240,9 +240,9 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
   function baustelle(S, t, i, b, now, items, torch) {
     const o = t.o;
     const haus = a => items.push([b.z + 1.2, () => bld(o, b, a)]); let m = stand.get(b.id);
-    if (!b.end) { if (m && m.x === b.x && m.o === o && b.l > m.l && !m.f) { m.f = now; m.l = b.l; staub(b, 26, 1.5, .55, .75); } haus(m?.f && now - m.f < .35 && !m.alt ? { a: Math.min(1, .2 + (now - m.f) / .35) } : undefined); if (m?.f) { if (now - m.f < 9) abzug(b, now - m.f, items); else stand.delete(b.id); } return; }
+    if (!b.end && (b.l || !b.q)) { if (m && m.x === b.x && m.o === o && b.l > m.l && !m.f) { m.f = now; m.l = b.l; staub(b, 26, 1.5, .55, .75); } haus(m?.f && now - m.f < .35 && !m.alt ? { a: Math.min(1, .2 + (now - m.f) / .35) } : undefined); if (m?.f) { if (now - m.f < 9) abzug(b, now - m.f, items); else stand.delete(b.id); } return; }
     if (!m || m.f || m.x !== b.x) stand.set(b.id, m = { x: b.x, o, l: b.l, alt: b.l, p: -1, t: 0 }); m.o = o;
-    const da = bauBlatt(), k = Math.max(0, Math.min(1, (S.t - b.t0) / (b.end - b.t0))), R = ROH[b.k], F = HOF[b.k], H = R || HOCH[b.k] || F, r = F && b.k === 'feld' ? 0 : b.r ? 1 : 0, X = b.x + (H?.[0] || 0), Z = b.z + (H?.[1] || 0), g = H?.[2] || 1, bau = (p, a, q = 1) => p < 10 ? sprite('bau', p, r, X, Z, UB, { a, k: q }) : p < 12 ? sprite('bau', IDX[o] * 2 + p - 10, 2 + r, X, Z, UB, { a, k: q }) : sprite('bau', 10, p === 13 ? r : 2 + r, X, Z, UB, { a, k: q });
+    const da = bauBlatt(), k = b.end ? Math.max(0, Math.min(1, (S.t - b.t0) / (b.end - b.t0))) : 0, R = ROH[b.k], F = HOF[b.k], H = R || HOCH[b.k] || F, r = F && b.k === 'feld' ? 0 : b.r ? 1 : 0, X = b.x + (H?.[0] || 0), Z = b.z + (H?.[1] || 0), g = H?.[2] || 1, bau = (p, a, q = 1) => p < 10 ? sprite('bau', p, r, X, Z, UB, { a, k: q }) : p < 12 ? sprite('bau', IDX[o] * 2 + p - 10, 2 + r, X, Z, UB, { a, k: q }) : sprite('bau', 10, p === 13 ? r : 2 + r, X, Z, UB, { a, k: q });
     let lage = 0;
     if (b.l) { haus(); if (H && !F && da) { lage = 2; items.push([b.z + 1.21, () => bau(13, 1, g)]); } }
     else if (R && da) {   // Neubau eines Hauses
@@ -255,7 +255,7 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
       const q = Math.max(0, (k - .12) / .88); lage = da && q > .35 ? 2 : da && q > 0 ? 1 : 0;
       items.push([b.z + 1.2, () => { if (da) bau(k > .06 ? 1 : 0, 1, g); if (q) wachsen(o, b, 2.2, (b.k === 'burg' || b.k === 'turm' ? 7.5 : 5.5) * q); if (lage) bau(11 + lage, 1, g); }]);
     }
-    if (da && cam.z > 1250) { m.w ??= [[-3.35, 3.85], [3.3, 3.5], [-4.3, 1.4], [3.9, 1.2]].find(([x, z]) => platz(t, i, b, b.x + x, b.z + z)) || 0; m.g ??= (F ? [3.6, 4.1] : [3.15, 3.7, 2.8]).find(z => [-1.2, .1, 1.4].every(x => platz(t, i, b, b.x + x, b.z + z))) || 0; trupp(b, m, X, Z, r, g, lage, still ? 0 : now + b.id * 1.7, items); } torch.push([X + 1.2, Z + 2.2]);
+    if (da && b.end && cam.z > 1250) { m.w ??= [[-3.35, 3.85], [3.3, 3.5], [-4.3, 1.4], [3.9, 1.2]].find(([x, z]) => platz(t, i, b, b.x + x, b.z + z)) || 0; m.g ??= (F ? [3.6, 4.1] : [3.15, 3.7, 2.8]).find(z => [-1.2, .1, 1.4].every(x => platz(t, i, b, b.x + x, b.z + z))) || 0; trupp(b, m, X, Z, r, g, lage, still ? 0 : now + b.id * 1.7, items); } torch.push([X + 1.2, Z + 2.2]);
   }
   const tr = (items, was, x, z, ph, dx, dz, y, vor) => items.push([vor ?? z, () => { if (y === undefined) { const [a, c] = scr(uv(x, z)); if (!onS(a, c, 40)) return; shadow(a, c, .3 * px(), .13 * px()); } sprite('trupp', (dz >= 0 ? 0 : 16) + Math.floor(ph * 16) % 16, TR[was], x, z, UM, { k: .72, y, links: dx < 0 }); }]);
   // Zeigt vom Gebäude nur, was unter der Linie liegt: z vor der Mitte, h darüber
@@ -300,7 +300,7 @@ const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.p
     let f = fahrt.get(b.id); if (!f) {
       let a = 0; if (dock) { let m = 1e9; for (let x = 0; x < T_ * .4; x += .5) { const q = at(P, x), e = Math.hypot(q[0] - dock[0], q[1] - dock[1]); if (e < m) m = e, a = x; } }
       const neu = !b.back && b.p < .02; fahrt.set(b.id, f = { a, d: neu ? a : a + (T_ - a) * (.1 + b.id * .37 % .8), g: neu || b.id % 2 ? 1 : -1 }); }
-    const rest = (1 - b.p) * (b.land ? .14 : .09) * 86400; if (b.back && rest < (f.d - f.a) / TEMPO + 20) f.g = -1;
+    const rest = (1 - b.p) * FL.bootZeit(b.land) * 86400; if (b.back && rest < (f.d - f.a) / TEMPO + 20) f.g = -1;
     f.d += f.g * TEMPO * Math.min(dt, .1); const heim = b.back && rest < 40, u = heim ? f.a : f.a + Math.min(8, (T_ - f.a) * .2);
     if (f.d >= T_) { f.d = T_; f.g = -1; } else if (f.g < 0 && f.d <= u) { if (heim) f.d = u; else f.g = 1; }
     return [f.d, f.g];
