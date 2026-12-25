@@ -11,7 +11,8 @@ const NET = (() => {
   async function call(body) {
     const h = { 'Content-Type': 'application/json', apikey: C.key };
     if (key) h['x-test-key'] = key; else { if (!code) throw Object.assign(new Error('Bitte gib deinen Spielercode ein.'), { login: true }); h['x-spielcode'] = code; }
-    const r = await fetch(C.url + '/functions/v1/spiel', { method: 'POST', headers: h, signal: AbortSignal.timeout?.(20000), body: JSON.stringify({ ...body, test: TEST, since: st.seq, mess: st.mess?.(), tz: -new Date().getTimezoneOffset() }) });
+    const r = await fetch(C.url + '/functions/v1/spiel', { method: 'POST', headers: h, signal: AbortSignal.timeout?.(20000), body: JSON.stringify({ ...body, test: TEST, since: st.seq, mess: st.mess?.(), lade: st.lade, tz: -new Date().getTimezoneOffset() }) });
+    if (st.lade) st.lade = undefined;
     const j = await r.json().catch(() => ({ error: 'Keine Antwort vom Server.' }));
     if (r.status === 401) { if (!key) forget(); throw Object.assign(new Error(j.error), { login: true }); }
     if (j.error) throw new Error(j.error);

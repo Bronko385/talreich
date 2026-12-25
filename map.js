@@ -1,4 +1,6 @@
 /* Karte. WebGL: Landschaft, Wasser, Besitzfarben, Tageszeit. Darüber eine 2D-Ebene für Gebäude, Boote, Truppen. */
+// Bilder tragen einen Prüfwert in der Adresse (tools/build.js). Geändertes wird so sicher neu geladen, alles andere bleibt auf dem Gerät.
+const BILD = f => 'img/' + f + (window.TR_H?.[f] ? '?' + window.TR_H[f] : '');
 const MAP = (() => {
   const gl$ = document.getElementById('gl'), fx$ = document.getElementById('fx'), W = WORLD, ASP = .9375, CZ = -34.64, S5 = .76604, C5 = .64279;
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches, img = {}, cam = { x: .42, y: .5, z: 1400, to: null, vx: 0, vy: 0 };
@@ -47,7 +49,7 @@ void main(){
     const p = prog = gl.createProgram(); gl.bindAttribLocation(p, 0, 'p'); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, prog.buf = gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(p, 'p'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     for (const k of ['uR', 'uC', 'uL', 'uA', 'uT', 'uN', 'uD', 'uS', 'uI', 'uW', ...TX]) U[k] = gl.getUniformLocation(p, k);
-    TX.forEach((k, i) => { tex[k] = newTex(i); gl.uniform1i(U[k], i); }); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.uniform1f(U.uA, ASP); put('tV', img.flow); c2 = STIFT.init(gl, sh); blaetter();
+    TX.forEach((k, i) => { tex[k] = newTex(i); gl.uniform1i(U[k], i); }); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.uniform1f(U.uA, ASP); c2 = STIFT.init(gl, sh); if (img.flow) put('tV', img.flow); blaetter();
   }
   /* ---- Stift: malt Figuren und Linien direkt auf die Grafikkarte ----
      Versteht genau die Befehle der 2D-Leinwand, die draw() braucht. Eine zweite Leinwand über der Karte kostete am iPhone jedes zweite Bild. */
@@ -60,7 +62,9 @@ void main(){
     const v = (x, y, u, w, f, a, m, e) => { const i = n++ * F; D[i] = x; D[i + 1] = y; D[i + 2] = u; D[i + 3] = w; D[i + 4] = f[0]; D[i + 5] = f[1]; D[i + 6] = f[2]; D[i + 7] = f[3] * a; D[i + 8] = m; D[i + 9] = e; };
     const quad = (p, uv, f, a, m, e) => { if (n > MAX - 6) raus(); for (const i of [0, 1, 2, 0, 2, 3]) v(p[i][0], p[i][1], uv[i][0], uv[i][1], f, a, m, e); };
     const WEISS = [1, 1, 1, 1];
-    function bild(i) { let t = bilder.get(i); if (!t) { raus(); t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, i); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    // Blatt ohne Bildpunkte (Grafikkarte wurde zurückgesetzt, neues ist unterwegs): kurz nichts zeigen
+    let nichts = null; const leer = () => { if (cur === nichts && cur) return; raus(); if (!nichts) { nichts = { width: 1, height: 1 }; const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); bilder.set(nichts, t); } g.bindTexture(g.TEXTURE_2D, bilder.get(nichts)); cur = nichts; };
+    function bild(i) { let t = bilder.get(i); if (!t && i.blatt && !i.bm) return leer(); if (!t) { raus(); t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !i.bm); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, i.bm || i); if (i.bm) { i.bm.close(); i.bm = null; } g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       const mip = !!g.texStorage2D; if (mip) g.generateMipmap(g.TEXTURE_2D); for (const [k, w] of [[g.TEXTURE_MIN_FILTER, mip ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, w); bilder.set(i, t); cur = i; } if (cur !== i) { raus(); g.bindTexture(g.TEXTURE_2D, t); cur = i; } }
     // Vieleck in Dreiecke zerlegen (Ohren abschneiden), reicht für Fahnen und Gebietsumrisse
     function flaeche(p, f, a) {
@@ -69,7 +73,7 @@ void main(){
     }
     const T = {
       globalAlpha: 1, fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, lineJoin: '', dpr: 1,
-      init(gl, sh) { g = gl; bilder.clear(); cur = null; n = 0; P = g.createProgram(); ['a', 'b', 'e'].forEach((k, i) => g.bindAttribLocation(P, i, k)); g.attachShader(P, sh(g.VERTEX_SHADER, V)); g.attachShader(P, sh(g.FRAGMENT_SHADER, FR)); g.linkProgram(P); uR = g.getUniformLocation(P, 'r'); uK = g.getUniformLocation(P, 'n'); Ub = g.getUniformLocation(P, 't'); buf = g.createBuffer(); return T; },
+      init(gl, sh) { g = gl; bilder.clear(); cur = nichts = null; n = 0; P = g.createProgram(); ['a', 'b', 'e'].forEach((k, i) => g.bindAttribLocation(P, i, k)); g.attachShader(P, sh(g.VERTEX_SHADER, V)); g.attachShader(P, sh(g.FRAGMENT_SHADER, FR)); g.linkProgram(P); uR = g.getUniformLocation(P, 'r'); uK = g.getUniformLocation(P, 'n'); Ub = g.getUniformLocation(P, 't'); buf = g.createBuffer(); return T; },
       an(w, h, dpr) { W_ = w; H_ = h; T.dpr = dpr; g.useProgram(P); g.bindBuffer(g.ARRAY_BUFFER, buf); for (const [i, c, o] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, c, g.FLOAT, false, F * 4, o); } g.uniform2f(uR, w, h); g.uniform1i(Ub, 5); g.uniform1f(uK, nacht = 0); g.activeTexture(g.TEXTURE5); if (cur) g.bindTexture(g.TEXTURE_2D, bilder.get(cur)); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); add = 0; },
       aus() { raus(); g.disable(g.BLEND); g.disableVertexAttribArray(1); g.disableVertexAttribArray(2); },
       nacht(k) { raus(); g.uniform1f(uK, nacht = k); }, laden(i) { g.activeTexture(g.TEXTURE5); bild(i); }, weg(i) { const t = bilder.get(i); if (t) { g.deleteTexture(t); bilder.delete(i); if (cur === i) cur = null; } },
@@ -84,41 +88,53 @@ void main(){
     }; return T;
   })();
   // Alle Figurenblätter der Jahreszeit vorab auf die Grafikkarte, damit beim Spielen nichts nachlädt
-  function blaetter() { if (!gl) return; const B = ['bld', 'bl2', 'hb2', 'ort', 'mov'], an = new Set(B.map(sp)); for (const k of B) for (const i of [img[k], img[k + 'w']]) if (i && !an.has(i)) STIFT.weg(i); for (const i of an) STIFT.laden(i); }
+  function blaetter() { if (!gl) return; const B = ['bld', 'bl2', 'hb2', 'ort', 'mov'], an = new Set(B.map(sp).filter(Boolean)); for (const k of B) for (const i of [img[k], img[k + 'w']]) if (i && !an.has(i)) STIFT.weg(i); for (const i of an) STIFT.laden(i); }
   /* ---- Landschaft mit Dämmen ---- */
   let dams = [], tiles = new Map(), stamp = 0, sea = 0, iceK = 0; const SK = ['f', 's', 'h', 'w'], pre = () => SK[sea] + '/', sp = n => sea === 3 && img[n + 'w'] || img[n];
   const damImg = j => dams[j] && img['dam' + j + (dams[j] === 1 ? 'o' : 'c')];
   let damK = '', polK = '';   // Bilder nur neu malen und hochladen, wenn sich wirklich etwas geändert hat (jeder Serverstand ruft das auf)
+  // Ein Bild auf die Grafikkarte, danach nur die Ausschnitte mit Dämmen neu malen. m(x, damm, j) malt in Bildpunkten des ganzen Bildes.
+  function flicken(k, i, alpha, m) {
+    put(k, i, alpha); const f = alpha ? gl.RGBA : gl.RGB, B = i.width, H = i.height, c = document.createElement('canvas'), x = c.getContext('2d');
+    W.damr.forEach(([l, t, w, h], j) => {
+      if (!dams[j]) return; const X = Math.max(0, Math.floor(l * B) - 1), Y = Math.max(0, Math.floor(t * H) - 1); c.width = Math.min(B, Math.ceil((l + w) * B) + 1) - X; c.height = Math.min(H, Math.ceil((t + h) * H) + 1) - Y;
+      x.drawImage(i, -X, -Y); W.damr.forEach(([l, t, w, h], n) => { if (dams[n]) m(x, n, l * B - X, t * H - Y, w * B, h * H); }); x.globalCompositeOperation = 'source-over'; gl.texSubImage2D(gl.TEXTURE_2D, 0, X, Y, f, gl.UNSIGNED_BYTE, c);
+    }); c.width = c.height = 0;
+  }
   function setDams(list) {
-    const k = sea + '|' + list.join(); if (k === damK) return; damK = k; dams = list; stamp++; const c = document.createElement('canvas'), x = c.getContext('2d');
-    c.width = img.day.width; c.height = img.day.height; x.drawImage(img.day, 0, 0); W.damr.forEach(([l, t, w, h], j) => { const i = damImg(j); i && x.drawImage(i, l * c.width, t * c.height, w * c.width, h * c.height); });
-    if (gl) put('tD', c); if (!gl) { img.flat = document.createElement('canvas'); img.flat.width = c.width; img.flat.height = c.height; img.flat.getContext('2d').drawImage(c, 0, 0); }
-    x.clearRect(0, 0, c.width, c.height); x.drawImage(img.dry, 0, 0); x.globalCompositeOperation = 'destination-out'; W.damr.forEach(([l, t, w, h], j) => { const i = damImg(j); i && x.drawImage(i, l * c.width, t * c.height, w * c.width, h * c.height); }); if (gl) put('tR', c, true);
-    c.width = img.mask.width; c.height = img.mask.height; x.globalCompositeOperation = 'source-over'; x.drawImage(img.mask, 0, 0); W.damr.forEach(([l, t, w, h], j) => { if (dams[j]) x.drawImage(img['dam' + j + 'm'], l * c.width, t * c.height, w * c.width, h * c.height); }); if (gl) put('tM', c);
-    c.width = c.height = 0;
+    const k = sea + '|' + list.join(); if (k === damK) return; damK = k; dams = list; stamp++; const auf = (x, j, ...r) => { const i = damImg(j); i && x.drawImage(i, ...r); };
+    if (gl) {
+      // Kleine Karte nur, solange die große noch nicht da ist. Danach baut der Arbeiter die große mit den neuen Dämmen.
+      if (!(klein && gross === true)) flicken('tD', img.day, false, auf);
+      flicken('tR', img.dry, true, (x, ...r) => { x.globalCompositeOperation = 'destination-out'; auf(x, ...r); });
+      flicken('tM', img.mask, false, (x, j, ...r) => x.drawImage(img['dam' + j + 'm'], ...r)); ganz();
+    } else { const c = img.flat = document.createElement('canvas'), x = c.getContext('2d'); c.width = img.day.width; c.height = img.day.height; x.drawImage(img.day, 0, 0); W.damr.forEach(([l, t, w, h], j) => auf(x, j, l * c.width, t * c.height, w * c.width, h * c.height)); }
+    fehlt();
   }
   // Scharfe Kacheln werden erst geladen, wenn man nah herangeht
   // Laden, Entpacken und das Einsetzen der Dämme laufen in einem eigenen Arbeiter. Er liefert fertige Streifen aus Bildpunkten,
   // davon geht je Bild nur einer auf die Grafikkarte. Eine ganze Kachel auf einmal hielt das iPhone 30 bis 60 ms an.
   const KW = 1728, KH = 1080, STR = 8, VORRAT = 16, SH = KH / STR; let frei = 1, arb = null, nr = 0; const warten = new Map();
-  const ARBEITER = `const K=new Map();let c,x;const hol=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return createImageBitmap(await r.blob())};
-let kette=Promise.resolve();onmessage=e=>{kette=kette.then(()=>tu(e.data))};
-async function tu([n,u,D]){try{if(!c){c=new OffscreenCanvas(${KW},${KH});x=c.getContext('2d',{willReadFrequently:true})}
-const b=await hol(u);x.drawImage(b,0,0);b.close();for(const [q,l,o,w,h] of D){if(!K.has(q))K.set(q,await hol(q));x.drawImage(K.get(q),l,o,w,h)}
-const S=[];for(let i=0;i<${STR};i++){const d=x.getImageData(0,i*${SH},${KW},${SH}).data;S.push(new Uint8Array(d.buffer))}postMessage([n,S],S.map(s=>s.buffer))}catch(f){postMessage([n,null])}}`;
+  const ARBEITER = `const K=new Map();let c1,x1;const hol=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return createImageBitmap(await r.blob())};
+const V=new Map(),vor=u=>{if(!V.has(u)){const p=hol(u);p.catch(()=>0);V.set(u,p)}return V.get(u)};
+let kette=Promise.resolve();onmessage=e=>{const p=vor(e.data[1]);if(e.data[0])kette=kette.then(()=>tu(e.data,p))};
+async function tu([n,u,D,B,H,Z],p){try{let c=c1,x=x1;if(B!==${KW}||!c){c=new OffscreenCanvas(B,H);x=c.getContext('2d',{willReadFrequently:true});if(B===${KW}){c1=c;x1=x}}
+V.delete(u);const b=await p;x.drawImage(b,0,0);b.close();for(const [q,l,o,w,h] of D){if(!K.has(q))K.set(q,await hol(q));x.drawImage(K.get(q),l,o,w,h)}
+const S=[],h=H/Z;for(let i=0;i<Z;i++){const d=x.getImageData(0,i*h,B,h).data;S.push(new Uint8Array(d.buffer))}if(B!==${KW})c.width=c.height=0;postMessage([n,S],S.map(s=>s.buffer))}catch(f){postMessage([n,null])}}`;
   try { arb = window.OffscreenCanvas && new Worker(URL.createObjectURL(new Blob([ARBEITER], { type: 'text/javascript' }))); if (arb) { arb.onmessage = e => { const [n, b] = e.data; warten.get(n)?.(b); warten.delete(n); }; arb.onerror = () => { arb = null; for (const f of warten.values()) f(null); warten.clear(); }; } } catch { arb = null; }
   const daemme = (x, y) => W.damr.map((r, j) => [r, damImg(j)]).filter(([[l, o, w, h], i]) => i && l < (x + 1) / 4 && l + w > x / 4 && o < (y + 1) / 6 && o + h > y / 6).map(([[l, o, w, h], i]) => [i, (l * 4 - x) * KW, (o * 6 - y) * KH, w * 4 * KW, h * 6 * KH]);
+  const geholt = new Set();   // Adressen, die der Arbeiter geladen hat (für sw.js)
   function holen(t, src, x, y) {
-    if (t.lad) return; t.lad = true; const url = new URL(src, location.href).href, st = stamp, D = daemme(x, y);
+    if (t.lad) return; t.lad = true; const url = new URL(src, location.href).href; geholt.add(url); const st = stamp, D = daemme(x, y);
     // Ersatzweg für Browser ohne Zeichnen im Arbeiter
     const alt = () => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }).then(i => { const c = document.createElement('canvas'); c.width = KW; c.height = KH; const q = c.getContext('2d'); q.drawImage(i, 0, 0); for (const d of D) q.drawImage(...d); return [c]; });
-    const p = arb ? new Promise(ok => { warten.set(++nr, ok); arb.postMessage([nr, url, D.map(([i, ...r]) => [i.src, ...r])]); }).then(b => b || alt()) : alt();
+    const p = arb ? new Promise(ok => { warten.set(++nr, ok); arb.postMessage([nr, url, D.map(([i, ...r]) => [i.src, ...r]), KW, KH, STR]); }).then(b => b || alt()) : alt();
     p.then(b => { t.lad = false; if (!t.tot && st === stamp) { t.bm = b; t.n = 0; t.bs = st; } }, () => setTimeout(() => { t.lad = false; }, 2000));
   }
   function tile(x, y) {
     const k = x + '' + y; let t = tiles.get(k); if (!t) { t = { st: -1, u: 0 }; tiles.set(k, t); } t.u = bild;
     if (t.st !== stamp) {
-      if (t.bm && t.bs !== stamp) t.bm = null; if (!t.bm) holen(t, `img/${pre()}t${k}.webp`, x, y);
+      if (t.bm && t.bs !== stamp) t.bm = null; if (!t.bm) holen(t, BILD(`${pre()}t${k}.webp`), x, y);
       else while (t.bm && frei > 0) {
         frei--; const s = t.bm[t.n]; gl.activeTexture(gl.TEXTURE0); if (!t.t) { t.t = newTex(0); gl.bindTexture(gl.TEXTURE_2D, t.t); if (gl.texStorage2D) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, KW, KH); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, KW, KH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); } else gl.bindTexture(gl.TEXTURE_2D, t.t);
         if (s instanceof Uint8Array) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, t.n * SH, KW, SH, gl.RGBA, gl.UNSIGNED_BYTE, s); else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, s);
@@ -127,6 +143,23 @@ const S=[];for(let i=0;i<${STR};i++){const d=x.getImageData(0,i*${SH},${KW},${SH
     }
     return t.da ? t : null;
   }
+  // Die große Karte (2880 x 2700) sieht man beim Start am Handy nicht, dort liegen scharfe Kacheln darüber. Sie kommt deshalb erst
+  // nach dem Start, ebenfalls in Streifen. gross: null = fehlt noch, true = auf der Grafikkarte, sonst in Arbeit
+  const GB = 2880, GH = 2700, GS = 30; let klein = false, gross = null, bau = null, gn = 0;
+  const ohne = () => { if (bau?.t && gl) gl.deleteTexture(bau.t); bau = null; };
+  function ganz() {
+    if (!klein || !gl || eilig) return; const n = ++gn; ohne();
+    const L = W.damr.map((r, j) => [r, damImg(j)]).filter(e => e[1]).map(([[l, t, w, h], i]) => [i.src, l * GB, t * GH, w * GB, h * GH]);
+    const alt = () => one('day', pre() + 'day.webp').then(([, i]) => { if (n !== gn) return; img.day = i; klein = false; damK = ''; setDams(dams); }, () => setTimeout(() => { if (n === gn) ganz(); }, 5000));
+    if (!arb) return alt(); new Promise(ok => { warten.set(++nr, ok); const u = new URL(BILD(pre() + 'day.webp'), location.href).href; geholt.add(u); arb.postMessage([nr, u, L, GB, GH, GS]); }).then(b => { if (n !== gn) return; if (b) bau = { b, n: 0, t: null }; else alt(); });
+  }
+  function streifen() {
+    const h = GH / GS; if (!bau.t) { bau.t = newTex(0); if (gl.texStorage2D) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, GB, GH); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, GB, GH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); } else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bau.t); }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, bau.n * h, GB, h, gl.RGBA, gl.UNSIGNED_BYTE, bau.b[bau.n]); bau.b[bau.n] = null;
+    if (++bau.n >= GS) { gl.deleteTexture(tex.tD); tex.tD = bau.t; bau = null; gross = true; }
+  }
+  // Dammbilder kommen erst, wenn ein Damm steht (oder nach dem Start in Ruhe)
+  const holt = new Set(); function fehlt(alle) { for (let j = 0; j < 5; j++) for (const [v, n] of [['o', 1], ['c', 2]]) { const k = 'dam' + j + v, s = sea; if (img[k] || holt.has(k) || !(alle || dams[j] === n)) continue; holt.add(k); one(k, pre() + k + '.webp').then(([, i]) => { holt.delete(k); if (s !== sea) return fehlt(); img[k] = i; if (dams[j] === n) { damK = ''; setDams(dams); } }, () => setTimeout(() => holt.delete(k), 5000)); } }
   let bild = 0, ruhe = 0, lx = 0, ly = 0, lz = 0, fertig = false, eilig = true;   // laufende Bildnummer; gerade sichtbare Kacheln werden nie weggeworfen
   const spanne = (a, b, c, d) => { const L = []; for (let y = Math.max(0, Math.floor(b * 6)); y <= Math.min(5, Math.floor(d * 6)); y++) for (let x = Math.max(0, Math.floor(a * 4)); x <= Math.min(3, Math.floor(c * 4)); x++) L.push([x, y]); return L; };
   function ring(a, b, c, d) { const rx = (c - a) * .6, ry = (d - b) * .45, m = [(a + c) * 2, (b + d) * 3]; for (const [x, y] of spanne(a - rx, b - ry, c + rx, d + ry).sort((p, q) => Math.hypot(p[0] + .5 - m[0], p[1] + .5 - m[1]) - Math.hypot(q[0] + .5 - m[0], q[1] + .5 - m[1])).slice(0, VORRAT)) { const t = tiles.get(x + '' + y); if (t && t.st === stamp) { t.u = bild; continue; } if (t?.lad) { t.u = bild; break; } tile(x, y); break; } }
@@ -147,13 +180,32 @@ const S=[];for(let i=0;i<${STR};i++){const d=x.getImageData(0,i*${SH},${KW},${SH
     });
     if (gl) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); put('tP', pol, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
   }
-  const one = (k, f) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok([k, i]); i.onerror = () => no(Error('Bild fehlt: ' + f)); i.src = 'img/' + f; });
-  async function seaSet(s, tick = () => { }) { const L = ['day', 'dry']; for (let j = 0; j < 5; j++) for (const v of 'oc') L.push('dam' + j + v); const R = L.map(k => one(k, SK[s] + '/' + k + '.webp')); if (s === 3) for (const k of ['bld', 'bl2', 'hb2', 'ort']) if (!img[k + 'w']) R.push(one(k + 'w', k + 'w.webp')); return Promise.all(R.map(p => p.then(x => { tick(); return x; }))); }
-  let want = -1; async function setSeason(s) { if (s === sea || s === want) return; want = s; try { const R = await seaSet(s); if (want !== s) return; const F = document.getElementById('fade'); F.style.opacity = 1; await new Promise(r => setTimeout(r, still ? 0 : 420)); for (const [k, i] of R) img[k] = i; sea = s; for (const [k, x] of [...tiles]) weg(k, x); setDams(dams); blaetter(); F.style.opacity = 0; } catch (e) { console.error(e); } want = -1; }
-  async function load(prog, s = 0) {
-    sea = s; let n = 0; const K = ['bld', 'bl2', 'hb2', 'ort', 'mov', 'mask', ...[0, 1, 2, 3, 4].map(j => 'dam' + j + 'm')], T = K.length + 13 + (s === 3 ? 4 : 0), tick = () => prog(++n / T);
-    const R = await Promise.all([...K.map(k => one(k, k + '.webp')), one('flow', 'flow.png')].map(p => p.then(x => { tick(); return x; }))), Z = await seaSet(s, tick); for (const [k, i] of [...R, ...Z]) img[k] = i; try { initGL(); } catch (e) { console.error(e); gl = null; }
-    gl$.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; c2 = fx$.getContext('2d'); size(); }); gl$.addEventListener('webglcontextrestored', () => { tiles.clear(); damK = polK = ''; initGL(); size(); setDams(dams); setOwners(lastTer); });
+  const BL = ['bld', 'bl2', 'hb2', 'ort'], vorab = new Map();
+  // Figurenblätter packt der Browser nebenher aus, danach liegen sie nur noch auf der Grafikkarte (je 30 MB). img[k] kennt dann bloß die Maße.
+  async function blatt(k) {
+    const f = k + '.webp'; if (!gl || !window.createImageBitmap) return one(k, f);
+    try { const r = await fetch(BILD(f)); if (!r.ok) throw 0; const bm = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'premultiply' }), b = { blatt: f, bm, width: bm.width, height: bm.height }; if (gl) STIFT.laden(b); return [k, b]; } catch { return one(k, f); }
+  }
+  // Für den Bauplan auf der 2D-Leinwand braucht es das Bild selbst
+  const echte = new Map(); function echt(b) { if (!b.blatt) return b; let i = echte.get(b.blatt); if (!i) { echte.clear(); i = new Image(); i.src = BILD(b.blatt); echte.set(b.blatt, i); } return i.complete && i.naturalWidth ? i : null; }
+  const one = (k, f) => { let p = vorab.get(f); if (!p) { p = new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => { }) : Promise.resolve()).then(() => ok(i)); i.onerror = () => { vorab.delete(f); no(Error('Bild fehlt: ' + f)); }; i.src = BILD(f); }); vorab.set(f, p); p.then(() => vorab.delete(f), () => { }); } return p.then(i => [k, i]); };
+  // Alles, was eine Jahreszeit braucht: Landschaft, Trockenbett, stehende Dämme, Figurenblätter
+  function seaSet(s, d, tick = () => { }) {
+    const P = SK[s] + '/', R = [one('day', P + (klein ? 'tag' : 'day') + '.webp'), one('dry', P + 'dry.webp')]; d.forEach((v, j) => { if (v) { const k = 'dam' + j + (v === 1 ? 'o' : 'c'); R.push(one(k, P + k + '.webp')); } });
+    for (const k of BL) { const n = s === 3 ? k + 'w' : k; if (!img[n]) R.push(blatt(n)); } return Promise.all(R.map(p => p.then(x => { tick(R.length); return x; })));
+  }
+  function setzen(s, R) { for (let j = 0; j < 5; j++) for (const v of 'oc') delete img['dam' + j + v]; for (const [k, i] of R) img[k] = i; sea = s; gross = null; gn++; ohne(); damK = ''; for (const [k, x] of [...tiles]) weg(k, x); }
+  let want = -1; async function setSeason(s) { if (s === sea || s === want) return; want = s; try { const R = await seaSet(s, dams); if (want !== s) return; const F = document.getElementById('fade'); F.style.opacity = 1; await new Promise(r => setTimeout(r, still ? 0 : 420)); setzen(s, R); setDams(dams); blaetter(); F.style.opacity = 0; } catch (e) { console.error(e); } want = -1; }
+  // Läuft schon, während der Server noch rechnet. s und d (Jahreszeit, Dämme) sind vom letzten Besuch bekannt, z ist die Startansicht.
+  async function load(prog, s, d, z) {
+    size(); go(...z); klein = !!arb && cam.to.z * dpr > 3300; dams = d; sea = s;
+    if (klein) { Object.assign(cam, { x: cam.to.x, y: cam.to.y, z: cam.to.z }); clampCam(); for (const [x, y] of spanne(...inv(0, 0), ...inv(vw, vh))) arb.postMessage([0, new URL(BILD(`${pre()}t${x}${y}.webp`), location.href).href]); }
+    try { initGL(); } catch (e) { console.error(e); gl = null; }
+    const K = ['mask', ...[0, 1, 2, 3, 4].map(j => 'dam' + j + 'm')]; let n = 0; const tick = g => prog(++n / (K.length + 2 + g)), Z = seaSet(s, d, tick); Z.catch(() => { });
+    const R = await Promise.all([blatt('mov'), ...K.map(k => one(k, k + '.webp')), one('flow', 'flow.png')].map(p => p.then(x => { tick(6); return x; }))); for (const [k, i] of [...R, ...await Z]) img[k] = i;
+    if (gl) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); put('tV', img.flow); blaetter(); }
+    if (!gl && klein) { klein = false; img.day = (await one('day', pre() + 'day.webp'))[1]; }
+    gl$.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; c2 = fx$.getContext('2d'); size(); }); gl$.addEventListener('webglcontextrestored', () => { tiles.clear(); gross = bau = null; damK = polK = ''; for (const k of ['mov', ...BL, ...BL.map(k => k + 'w')]) if (img[k]?.blatt) blatt(k).then(([, b]) => { img[k] = b; }, () => { }); initGL(); size(); setDams(dams); setOwners(lastTer); });
   }
   let lastTer = [];
   // Auch ganz herausgezoomt bleibt in beide Richtungen Land zum Verschieben
@@ -170,7 +222,7 @@ const S=[];for(let i=0;i<${STR};i++){const d=x.getImageData(0,i*${SH},${KW},${SH
   const bcell = (o, k, r) => { const q = BK2.indexOf(k), n = q < 0 ? IDX[o] * 18 + r * 9 + BK.indexOf(k) : IDX[o] * 20 + r * 10 + q; return [n % 10, Math.floor(n / 10)]; }, bsh = k => BK2.includes(k) ? 'bl2' : 'bld';
   const bld = (o, b, opt) => { const [a, c] = bcell(o, b.k, b.r); sprite(bsh(b.k), a, c, b.x, b.z, UB, opt); };
   const ghostC = document.createElement('canvas'); let ghostK = '';
-  function ghost(o, k, r, x, z, ok) { const [cw, ch] = C.bld, id = o + k + r + ok + sea; if (ghostK !== id) { ghostK = id; ghostC.width = cw; ghostC.height = ch; const g = ghostC.getContext('2d'), [a, b] = bcell(o, k, r); g.drawImage(sp(bsh(k)), a * cw, b * ch, cw, ch, 0, 0, cw, ch); g.globalCompositeOperation = 'source-atop'; g.fillStyle = ok ? 'rgba(120,255,150,.42)' : 'rgba(255,70,50,.55)'; g.fillRect(0, 0, cw, ch); } sprite('bld', 0, 0, x, z, UB, { src: ghostC, a: .9 }); }
+  function ghost(o, k, r, x, z, ok) { const [cw, ch] = C.bld, id = o + k + r + ok + sea, q = echt(sp(bsh(k))); if (!q) return; if (ghostK !== id) { ghostK = id; ghostC.width = cw; ghostC.height = ch; const g = ghostC.getContext('2d'), [a, b] = bcell(o, k, r); g.drawImage(q, a * cw, b * ch, cw, ch, 0, 0, cw, ch); g.globalCompositeOperation = 'source-atop'; g.fillStyle = ok ? 'rgba(120,255,150,.42)' : 'rgba(255,70,50,.55)'; g.fillRect(0, 0, cw, ch); } sprite('bld', 0, 0, x, z, UB, { src: ghostC, a: .9 }); }
   const shadow = (x, y, a, b, al = .28) => { c2.fillStyle = `rgba(20,16,30,${al})`; c2.beginPath(); c2.ellipse(x + a * .25, y, a, b, 0, 0, 7); c2.fill(); };
   const head = (dx, dz) => ((Math.round(-Math.atan2(dz, dx) / (Math.PI / 8)) % 16) + 16) % 16;
   const lens = new WeakMap(); const L_ = P => { let l = lens.get(P); if (!l) { l = [0]; for (let i = 1; i < P.length; i++) l.push(l[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); lens.set(P, l); } return l; };
@@ -206,7 +258,7 @@ const S=[];for(let i=0;i<${STR};i++){const d=x.getImageData(0,i*${SH},${KW},${SH
     if (gl) {
       gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, prog.buf); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.viewport(0, 0, gl$.width, gl$.height); gl.uniform2f(U.uR, gl$.width, gl$.height); gl.uniform3f(U.uC, cam.x + sx / cam.z, cam.y, cam.z * dpr); gl.uniform1f(U.uT, T % 600); gl.uniform1f(U.uN, N); gl.uniform1f(U.uD, dusk); gl.uniform1f(U.uS, V.build ? .55 : 1); gl.uniform1f(U.uI, iceK); gl.uniform1fv(U.uW, lvl);
       const nah = cam.z * dpr > 3300, K = [], [a, b] = inv(0, 0), [c, d] = inv(vw, vh); let voll = nah && !(shake > 0) && a >= 0 && b >= 0 && c <= 1 && d <= 1; bild++; ruhe = cam.x === lx && cam.y === ly && cam.z === lz ? ruhe + 1 : 0; lx = cam.x; ly = cam.y; lz = cam.z; frei = eilig ? STR : ruhe ? 2 : 1;
-      if (nah) { for (const [x, y] of spanne(a, b, c, d)) { const t = tile(x, y); if (t) K.push([t, x, y]); else voll = false; } if (voll && frei > 0) ring(a, b, c, d); trim(); } fertig = !nah || K.length === spanne(a, b, c, d).length;
+      if (nah) { for (const [x, y] of spanne(a, b, c, d)) { const t = tile(x, y); if (t) K.push([t, x, y]); else voll = false; } if (voll && frei > 0 && !bau) ring(a, b, c, d); trim(); } if (bau && frei > 0) streifen(); fertig = !nah || K.length === spanne(a, b, c, d).length;
       if (!voll) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.tD); gl.uniform4f(U.uL, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); }   // unter lauter scharfen Kacheln wäre die grobe Karte doppelte Arbeit
       if (K.length) { gl.enable(gl.SCISSOR_TEST); for (const [t, x, y] of K) { const p = scr([x / 4, y / 6]), q = scr([(x + 1) / 4, (y + 1) / 6]), l = Math.round((p[0] - sx) * dpr), r = Math.round((q[0] - sx) * dpr), o = Math.round(p[1] * dpr), u = Math.round(q[1] * dpr); gl.scissor(l, gl$.height - u, r - l, u - o); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform4f(U.uL, x / 4, y / 6, .25, 1 / 6); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.disable(gl.SCISSOR_TEST); }
     }
@@ -258,5 +310,7 @@ const S=[];for(let i=0;i<${STR};i++){const d=x.getImageData(0,i*${SH},${KW},${SH
   function go(x, z, zoom, sheet = 0) { const zz = Math.max(minZ(), Math.min(3600, zoom || cam.z)), p = uv(x, z), cy = wide ? vh / 2 : (inset.t + (vh - Math.max(inset.b, sheet))) / 2, cx = wide && sheet ? vw / 2 + 190 : vw / 2; const hx = vw / 2 / zz, H = zz * ASP; cam.to = { z: zz, x: Math.max(hx, Math.min(1 - hx, p[0] - (cx - vw / 2) / zz)), y: Math.max((vh / 2 - inset.t) / H, Math.min(1 - (vh / 2 - inset.b) / H, p[1] - (cy - vh / 2) / H)) }; }
   return { ASP, load, size, draw, get grob() { return grob; }, set grob(v) { grob = v; size(); }, get gpu() { return !!gl; },
     // Hinter dem Ladebild: warten, bis die Ansicht scharf ist und die Grafikkarte alles übernommen hat (höchstens 5 Sekunden)
-    async bereit() { if (cam.to) { Object.assign(cam, { x: cam.to.x, y: cam.to.y, z: cam.to.z, to: null }); clampCam(); } const ende = performance.now() + 5000, b0 = bild, pause = () => new Promise(r => setTimeout(r, 30)); while (gl && performance.now() < ende && !(fertig && bild > b0 + 12)) await pause(); if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); const b1 = bild; while (gl && performance.now() < ende && bild < b1 + 6) await pause(); eilig = false; }, cam, scr, inv, uv, hgt, world, COL, setDams, setSeason, get sea() { return sea; }, setOwners(t) { lastTer = t; setOwners(t); }, clampCam, minZ, burst, puff, go, rain(s) { rain = s; }, shake(s) { if (!still) { shake = s; flash = .3; } }, fx$, get vw() { return vw; }, get vh() { return vh; }, get wide() { return wide; }, zoom(f, x, y) { const a = inv(x, y); cam.z *= f; clampCam(); const b = inv(x, y); cam.x += a[0] - b[0]; cam.y += a[1] - b[1]; cam.to = null; clampCam(); } };
+    async bereit() { if (cam.to) { Object.assign(cam, { x: cam.to.x, y: cam.to.y, z: cam.to.z, to: null }); clampCam(); } const ende = performance.now() + 5000, b0 = bild, pause = () => new Promise(r => setTimeout(r, 30)); while (gl && performance.now() < ende && !(fertig && bild > b0 + 4)) await pause(); if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); const b1 = bild; while (gl && performance.now() < ende && bild < b1 + 3) await pause(); eilig = false; ganz(); setTimeout(() => fehlt(true), 4000); },
+    // Falls die Jahreszeit seit dem letzten Besuch gewechselt hat: noch hinter dem Ladebild tauschen
+    holte: () => geholt, async jahr(s, d) { if (s === sea) { for (const [k, i] of await Promise.all(d.map((v, j) => [v, 'dam' + j + (v === 1 ? 'o' : 'c')]).filter(([v, k]) => v && !img[k]).map(([, k]) => one(k, pre() + k + '.webp')))) img[k] = i; return; } setzen(s, await seaSet(s, d)); blaetter(); }, cam, scr, inv, uv, hgt, world, COL, setDams, setSeason, get sea() { return sea; }, setOwners(t) { lastTer = t; setOwners(t); }, clampCam, minZ, burst, puff, go, rain(s) { rain = s; }, shake(s) { if (!still) { shake = s; flash = .3; } }, fx$, get vw() { return vw; }, get vh() { return vh; }, get wide() { return wide; }, zoom(f, x, y) { const a = inv(x, y); cam.z *= f; clampCam(); const b = inv(x, y); cam.x += a[0] - b[0]; cam.y += a[1] - b[1]; cam.to = null; clampCam(); } };
 })();
