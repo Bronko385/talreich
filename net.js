@@ -32,11 +32,11 @@ const NET = (() => {
 
   // Aktionen: lokal sofort zeigen, dann an den Server. Fehler kommen als Meldung zurück.
   // Planbare Aktionen zeigen ihre Wirkung (Münzen, Klang) sofort; der Server schickt sie dann nicht noch einmal.
-  const NOW = new Set(['collect', 'build', 'upgrade', 'raze', 'research', 'settle', 'recruit', 'garrison', 'kasse', 'kauf', 'task', 'crew', 'damBuild', 'damUp', 'gate', 'ship', 'work', 'deliver']), realTake = FL.take;
+  const NOW = new Set(['collect', 'build', 'upgrade', 'raze', 'research', 'settle', 'recruit', 'garrison', 'kasse', 'kauf', 'task', 'crew', 'damBuild', 'damUp', 'gate', 'ship', 'work', 'deliver', 'palisade', 'posten']), realTake = FL.take;
   let depth = 0;
   for (const n of Object.keys(FL.A)) {
     const f = FL.A[n];
-    FL.A[n] = (...a) => { const top = !depth, fx = top && NOW.has(n); if (fx) realTake(); depth++; let r; try { r = f(...a); } finally { depth--; } if (fx) st.ev.push(...realTake()); if (top && !(typeof r === 'string' && r)) send({ n, a: a.map(x => x && typeof x === 'object' ? { ...x } : x) }); return r; };
+    FL.A[n] = (...a) => { const top = !depth, fx = top && NOW.has(n); if (fx) realTake(); depth++; let r; try { r = f(...a); } finally { depth--; } if (fx) st.ev.push(...realTake()); if (top && !(typeof r === 'string' && r)) send({ n, a: a.map(x => Array.isArray(x) ? x.slice() : x && typeof x === 'object' ? { ...x } : x) }); return r; };
   }
   FL.take = () => { realTake(); return st.ev.splice(0); };
 
@@ -44,10 +44,12 @@ const NET = (() => {
   function send(a) { st.wait.push(a); clearTimeout(timer); timer = setTimeout(flush, 20); }
   // Warten schon neue Aktionen, wäre dieser Stand veraltet (Getanes käme kurz zurück). Die nächste Antwort bringt den richtigen.
   const zeig = s => { if (!st.wait.length) st.on?.state(s); };
+  // Eine Aktion ausführen und warten, bis der Server geantwortet hat. Leerer Text heißt: angenommen.
+  async function sicher(f) { const ruhe = async () => { while (st.busy || st.wait.length) await new Promise(r => setTimeout(r, 40)); }; await ruhe(); st.still = true; st.nein = 'Keine Verbindung zum Server.'; try { const r = f(); if (typeof r === 'string' && r) return r; await ruhe(); return st.nein; } finally { st.still = false; } }
   async function flush() {
     if (st.busy || !st.wait.length) return; st.busy = true; const acts = st.wait.splice(0, 20);
-    try { let j = await call({ op: 'act', acts }); while (j.busy) { j = await call({ op: 'load' }); if (!j.more) j = await call({ op: 'act', acts }); } (j.res || []).forEach(m => m && st.on?.msg(m)); zeig(j.state); }
-    catch (e) { st.on?.msg(e.message || 'Keine Verbindung zum Server.'); poll(); }
+    try { let j = await call({ op: 'act', acts }); while (j.busy) { j = await call({ op: 'load' }); if (!j.more) j = await call({ op: 'act', acts }); } if (st.still) st.nein = (j.res || []).find(m => m) || ''; else (j.res || []).forEach(m => m && st.on?.msg(m)); zeig(j.state); }
+    catch (e) { if (!st.still) st.on?.msg(e.message || 'Keine Verbindung zum Server.'); setTimeout(poll, 500); }
     finally { st.busy = false; if (st.wait.length) flush(); }
   }
   async function poll() {
@@ -115,5 +117,5 @@ const NET = (() => {
     d.querySelector('#lgo').onclick = () => { d.remove(); then?.(); };
   }
   const logout = () => { forget(); location.reload(); };
-  return { st, start, poll, flush, op, send, cache, cached, logout, showCode: () => code && showCode(code, false), get code() { return code; }, get name() { return name; }, rename: () => askName(false, true), get test() { return st.test; }, get admin() { return st.admin; } };
+  return { st, start, poll, flush, send, sicher, op, cache, cached, logout, showCode: () => code && showCode(code, false), get code() { return code; }, get name() { return name; }, rename: () => askName(false, true), get test() { return st.test; }, get admin() { return st.admin; } };
 })();

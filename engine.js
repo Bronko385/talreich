@@ -126,8 +126,10 @@ const FL = (() => {
     if (soft > all * .34) return 'Hier ist kein Platz'; const r = T.t === 'haupt' ? HUBR : ortAt(i) || i === ORTE.r1 || i === ORTE.r2 ? [3.4, 2.4] : null;
     if (r && ((x - T.x) / (r[0] + b.hx * .75)) ** 2 + ((z - T.z) / (r[1] + b.hz * .75)) ** 2 < 1) return T.t === 'haupt' ? 'Zu nah am Hauptort' : 'Hier steht schon etwas';
     for (const o of ter.b) if (Math.abs(o.x - x) < B[o.k].hx + b.hx - .25 && Math.abs(o.z - z) < B[o.k].hz + b.hz - .1) return 'Hier steht schon etwas';
+    if (i < 5 && ter.pal) for (const n of ter.pal) if (palTrifft(KAMPF.geo(i).pal[n], k, x, z)) return 'Hier steht eine Palisade';
     return near ? '' : 'Muss am Wasser stehen';
   }
+  const palTrifft = (g, k, x, z) => Math.abs(g.x - x) < B[k].hx + 1.6 && Math.abs(g.z - z) < B[k].hz + 1;
   function spots(i, k) { const T = W.ter[i], L = []; for (let x = T.x - 14; x <= T.x + 14; x++) for (let z = T.z - 13; z <= T.z + 13; z++) if (!canPlace(i, k, x, z)) L.push([x, z]); return L; }
   function bestSpot(i, k, x0, z0) { const T = W.ter[i]; x0 ??= T.x; z0 ??= T.z + (i < 5 ? 5 : 1); let b = null, bd = 1e9; for (const p of spots(i, k)) { const d = Math.hypot(p[0] - x0, (p[1] - z0) * 1.2); if (d < bd) bd = d, b = p; } return b; }
   const edges = who => { const E = W.ter.map((t, i) => shut(i) ? [] : [...t.nb, ...(ice() ? ICE[i] : [])].filter(j => !shut(j))); S.dams.forEach((d, j) => { if (d.o === who && !d.end) { const [a, b] = W.dams[j].ter; if (b !== undefined && !shut(a) && !shut(b)) { E[a].includes(b) || E[a].push(b); E[b].includes(a) || E[b].push(a); } } }); return E; };
@@ -165,7 +167,7 @@ const FL = (() => {
   const top = who => Math.max(0, ...own(who).flatMap(i => S.ter[i].b.map(b => b.l)));
   const cap = who => 600 + 300 * count(who, 'speicher');
   const garr = who => own(who).reduce((a, i) => a + S.ter[i].g, 0), sum = u => UK.reduce((a, k) => a + (u[k] || 0), 0), zero = () => Object.fromEntries(UK.map(k => [k, 0]));
-  const away = who => S.march.filter(m => m.who === who).reduce((a, m) => a + sum(m.u), 0) + S.siege.filter(x => x.by === who).reduce((a, x) => a + sum(x.u), 0);
+  const away = who => S.march.filter(m => m.who === who).reduce((a, m) => a + sum(m.u), 0) + S.siege.filter(x => x.by === who).reduce((a, x) => a + sum(x.u), 0) + (who === 'P' ? (S.heim || []).reduce((a, h) => a + sum(h.u), 0) + (S.kampf && S.kampf.who === 'P' ? S.kampf.boote.reduce((a, b) => a + sum(b.u), 0) : 0) : S.droht && S.droht.who === who ? S.droht.boote.reduce((a, b) => a + sum(b.u), 0) : 0);
   const troopMax = who => 10 + 30 * count(who, 'kaserne'), troops = who => sum(pl(who).u) + garr(who) + away(who);
   const slots = i => TYPE[W.ter[i].t].slots + (i < 5 ? S.pl[ALL[i]].city - 1 : 0);
   const law = k => S.law && S.law.k === k && S.law.until > S.t;
@@ -212,7 +214,7 @@ const FL = (() => {
   const honor = (who, n) => { pl(who).anh = Math.max(0, pl(who).anh + n); };
 
   function fresh(o = {}) {
-    S = { v: 4, t: o.t0 ?? .3, start: o.t0 ?? .3, final: !!o.final, diff: o.diff || 1.35, ter: W.ter.map((t, i) => ({ o: null, g: 0, b: [], pend: {}, mil: Math.round(rnd(7, 13) + (REG[i] ? 14 : 0)), prot: 0 })), pl: {}, dams: W.dams.map(() => ({ o: null, open: true, end: 0, l: 1, broke: 0 })), lvl: Array(12).fill(1), price: Object.fromEntries(GK.map(k => [k, GOODS[k].p])), boats: [], march: [], siege: [], claim: [], deal: {}, ev: null, evNext: 1.6, evWeek: {}, log: [], deeds: [], quest: 0, stat: {}, tasks: [], taskDay: -1, wk: 0, sea: 0, goal: {}, rain: 0, fire: 0, fair: 0, nextHit: 5.3, law: null, vote: null, ally: null, kasse: 0, work: {}, hl: {}, auto: null, vac: { used: 0, until: 0 }, over: false, id: 1, res: [] };
+    S = { v: 4, t: o.t0 ?? .3, start: o.t0 ?? .3, final: !!o.final, diff: o.diff || 1.35, ter: W.ter.map((t, i) => ({ o: null, g: 0, b: [], pend: {}, mil: Math.round(rnd(7, 13) + (REG[i] ? 14 : 0)), prot: 0 })), pl: {}, dams: W.dams.map(() => ({ o: null, open: true, end: 0, l: 1, broke: 0 })), lvl: Array(12).fill(1), price: Object.fromEntries(GK.map(k => [k, GOODS[k].p])), boats: [], march: [], siege: [], claim: [], deal: {}, ev: null, evNext: 1.6, evWeek: {}, log: [], deeds: [], quest: 0, heim: [], kampf: null, droht: null, stat: {}, tasks: [], taskDay: -1, wk: 0, sea: 0, goal: {}, rain: 0, fire: 0, fair: 0, nextHit: 5.3, law: null, vote: null, ally: null, kasse: 0, work: {}, hl: {}, auto: null, vac: { used: 0, until: 0 }, over: false, id: 1, res: [] };
     for (const k in HL) S.hl[k] = { x: 0, l: 1, job: null, end: 0 };
     for (const k of ALL) S.pl[k] = { gold: 420, g: Object.fromEntries(GK.map(g => [g, { holz: 150, getreide: 80, mehl: 30, werkzeug: 14 }[g] || 0])), u: { ...zero(), m: k === 'P' ? 0 : 4 }, city: 1, cityEnd: 0, zuf: .6, anh: 5, ruhm: 0, hist: [], fo: { w: 0, h: 0, k: 0 }, fr: null, lord: null, lordT: 0, rel: k === 'P' ? 0 : k === 'J' ? -4 : 8, cool: 0, think: rnd(.1, .4), hit: rnd(5.2, 7), next: 0 };
     ALL.forEach((k, i) => { S.ter[i].o = k; S.ter[i].g = k === 'P' ? 0 : 3; }); S.ter[ORTE.r1].mil = 26; S.ter[ORTE.r2].mil = 32; for (const x of ORT) S.ter[ORTE[x.k]].mil += 8;
@@ -221,6 +223,46 @@ const FL = (() => {
   }
   function put(i, k, l = 1) { const p = bestSpot(i, k); if (!p) return null; const b = { id: S.id++, k, l, x: p[0], z: p[1], r: Math.random() < .5 ? 0 : 1 }; S.ter[i].b.push(b); return b; }
   const stat = (k, n = 1) => { S.stat[k] = (S.stat[k] || 0) + n; for (const t of S.tasks) if (t.k === k && !t.ok) { t.n += n; if (t.n >= t.need) { t.ok = 1; emit('hint', { good: 1, txt: 'Tagesaufgabe geschafft. Hol dir die Belohnung im Rathaus.' }); } } };
+
+  /* ---------- Überfälle mit Booten: ein Hauptort plündert den anderen. Das Gefecht selbst steht in kampf.js ---------- */
+  const KA = ['m', 's', 'b'], RAUBZEIT = .02;   // so lange (Tage) darf ein begonnenes Gefecht offen bleiben, danach kämpfen die Trupps allein zu Ende
+  // Wie viele Flussabschnitte liegen dazwischen? Geschlossene Dämme anderer Häuser sperren den Weg, im Winter geht es über das Eis.
+  function flussweg(a, b) {
+    const Z = W.ter[b].seg, D = {}, eis = ice(), zu = (x, y) => !eis && S.dams.some((d, j) => d.o && d.o !== ALL[a] && !d.end && !d.open && (W.dams[j].up === x && W.dams[j].dn === y || W.dams[j].up === y && W.dams[j].dn === x)); let L = W.ter[a].seg.slice(); L.forEach(s => { D[s] = 0; });
+    while (L.length) { const M = []; for (const s of L) { if (Z.includes(s)) return D[s]; for (let n = 0; n < 12; n++) if (D[n] === undefined && (W.next[s] === n || W.next[n] === s) && !zu(s, n)) { D[n] = D[s] + 1; M.push(n); } } L = M; } return 99;
+  }
+  const anleger = who => Math.max(0, ...own(who).flatMap(i => S.ter[i].b.filter(b => b.k === 'hafen').map(b => b.l))), reichweite = who => ice() ? 9 : 1 + anleger(who) + (who !== 'P' && week() > 3 ? 1 : 0);
+  // Warum geht ein Überfall gerade nicht? Leerer Text heißt: es geht.
+  function raubNein(i, who = 'P') {
+    const d = ALL[i]; if (i > 4 || d === who || !alive(d)) return 'Dort gibt es nichts zu holen.'; if (S.t < 5) return 'In den ersten fünf Tagen gilt Anfängerschutz.'; if (law('frieden')) return 'Der Talrat hat Landfrieden beschlossen.'; if (S.vac.until > S.t) return 'Während des Urlaubs ruht dein Heer.';
+    if (S.ally && [who, d].includes('P') && [who, d].includes(S.ally)) return 'Ihr seid verbündet.'; if (pl(who).lord === d) return 'Dein Lehnsherr. Dafür brauchst du einen Aufstand.'; if (pl(d).lord === who) return 'Das ist dein Vasall.'; if (S.siege.some(x => x.i === hub(who) || x.i === i)) return 'Solange belagert wird, fährt kein Kriegsboot.';
+    const n = flussweg(hub(who), i); if (n > 90) return 'Ein geschlossener Damm sperrt den Fluss.'; if (n > reichweite(who)) return `Zu weit. Dafür brauchst du einen Anleger auf Stufe ${n - 1}.`; if ((S.ter[i].rp || 0) > S.t) return 'Nach dem letzten Überfall sind alle Speicher bewacht.'; return '';
+  }
+  const kraft = (who, v) => (R1(who, 'k', 1) ? 1.1 : 1) * (v ? (R1(who, 'k', 2) ? 1.15 : 1) * (hasOrt(who, 'ruine') ? 1.15 : 1) : (R1(who, 'k', 6) ? 1.15 : 1) * (who === 'P' && S.deal.fuehren > S.t ? 1.15 : 1));
+  const palMax = who => pl(who).city + 1, PALC = { holz: 60 };
+  // Was ein Dorf herzugeben hat: je Haus ein Teil der Vorräte
+  function schaetze(i) {
+    const p = pl(ALL[i]), q = R1(ALL[i], 'h', 6) ? .5 : 1, L = [], W0 = W.ter[i], n = {}; for (const b of S.ter[i].b) { let w = B[b.k].make; if (b.k === 'speicher') w = GK.slice().sort((x, y) => p.g[y] * GOODS[y].p - p.g[x] * GOODS[x].p)[0]; if (!b.l || !w || w === 'gold' || KAMPF.anLand(i, b.x, b.z).x !== b.x) continue; L.push({ k: b.k, w, r: b.k === 'speicher' ? 0 : rate(i, b), m: b.k === 'speicher' ? 60 : 45, x: b.x, z: b.z }); n[w] = (n[w] || 0) + 1; }
+    const H = L.map(h => ({ ...h, f: Math.min((40 + 9 * S.t) / GOODS[h.w].p, Math.max(p.g[h.w] * .3 / n[h.w], i && h.r * .8)) * q / h.m })).filter(h => h.f * h.m >= 4); H.push({ k: 'haupt', w: 'gold', m: 90, x: W0.x, z: W0.z + 3.6, f: Math.min(100 + 25 * S.t, Math.max(20, p.gold * .15)) * q / 90 }); return H;
+  }
+  // Zwei Trupps aus der Reserve und die Bürgerwehr am Rathaus bewachen jeden Hauptort
+  function wehr(i) {
+    const who = ALL[i], p = pl(who), v = { m: Math.floor(p.u.m + S.ter[i].g), s: Math.floor(p.u.s), b: Math.floor(p.u.b) }, P = posten(i), T = P.map(q => ({ u: { m: 0, s: 0, b: 0 }, x: q.x, z: q.z })); const mx = 4 + 2 * p.city; let n = 0; for (let r = 0; n < mx && r < 40; r++) for (const k of ['s', 'b', 'm']) if (v[k] > 0 && n < mx) { v[k]--; T[n % 2].u[k]++; n++; } return T.filter(t => sum(t.u));
+  }
+  function posten(i) { const G = KAMPF.geo(i), h = G.h, U = G.ufer; return [0, 1].map(n => { const q = i === 0 && S.wehr && S.wehr[n]; if (q) return { x: q[0], z: q[1] }; const u = U[Math.floor(U.length * (n ? .68 : .32))], k = 6.5 / u.e; return { x: h.x + (u.x - h.x) * k, z: h.z + (u.z - h.z) * k }; }); }
+  function lage(art, who, i, boote, neu = 0) {
+    const d = ALL[i], t = S.ter[i], c = pl(d).city, T = t.b.filter(b => b.l && (b.k === 'turm' || b.k === 'burg')).map(b => ({ x: b.x, z: b.z, r: b.k === 'burg' ? 9 : 7.5 + .5 * b.l, d: (b.k === 'burg' ? 12 + 4 * b.l : 8 + 3 * b.l) * (R1(d, 'k', 8) ? 1.2 : 1) }));
+    return { id: S.id++, art, who, def: d, i, neu, seed: Math.floor(Math.random() * 2147483647), boote, H: schaetze(i), n: 3 + c, v: 5 + 2 * c, V: wehr(i), P: (t.pal || []).slice(), ph: 180 + 30 * c, T, kA: kraft(who, 0), kV: kraft(d, 1), eis: ice(), bis: S.t + RAUBZEIT };
+  }
+  function abrechnen(A_, log) {
+    const R = KAMPF.spiele(A_, log), a = pl(A_.who), d = pl(A_.def), t = S.ter[A_.i], loot = {}; for (const k in R.beute) { const da = Math.floor(have(d, k)), n = A_.i ? R.beute[k] : Math.min(R.beute[k], da), q = Math.min(n, da); if (n < 1) continue; if (k === 'gold') d.gold -= q; else d.g[k] -= q; loot[k] = n; }
+    for (const k of KA) { let n = R.totV[k]; if (k === 'm') { const g = Math.max(0, n - d.u.m); t.g = Math.max(0, t.g - g); n -= g; } d.u[k] = Math.max(0, d.u[k] - n); }
+    const ich = A_.who === 'P', weg = sum(R.da), wert = Object.entries(loot).reduce((x, [k, n]) => x + n * (k === 'gold' ? 1 : GOODS[k].p), 0), voll = A_.H.reduce((x, h) => x + h.f * h.m * (h.w === 'gold' ? 1 : GOODS[h.w].p), 0), res = { who: A_.who, def: A_.def, i: A_.i, loot, wert: Math.round(wert), voll: Math.round(voll), tot: sum(R.totA), start: sum(R.start), totV: sum(R.totV), da: weg, b: R.buendel };
+    t.rp = S.t + (ich ? .5 : .6);
+    if (ich) { const n = Math.min(3, flussweg(0, A_.i)); S.heim.push({ id: S.id++, t0: S.t, t: S.t + (12 + 6 * n) / 1440, u: R.da, loot }); d.rel -= 16; S.deal['frieden' + A_.def] = 0; if (d.hit > S.t + 1) d.hit = S.t + rnd(.4, 1); d.rache = 1; if (weg) stat('raub'); say(weg ? (wert > 1 ? `Überfall auf ${NAMES[A_.i]}: Deine Boote bringen Beute heim.` : `Überfall auf ${NAMES[A_.i]}: leider ohne Beute.`) : `Niemand kehrt aus ${NAMES[A_.i]} zurück.`, 'P', !weg); if (weg && wert > 250) deed(`Reiche Beute aus ${NAMES[A_.i]}.`); }
+    else { R.da.m = Math.max(0, R.da.m - A_.neu); for (const k of KA) a.u[k] += R.da[k]; for (const k in loot) give(A_.who, k, loot[k]); a.rache = 0; a.rel += 4; if (wert < voll * .12) honor('P', 2); say(wert < voll * .12 ? `Überfall von ${NAME[A_.who]} abgewehrt.` : `${NAME[A_.who]} hat ${NAMES[0]} überfallen und Waren mitgenommen.`, 'P', wert >= voll * .12); }
+    S.kampf = null; emit('raubende', { res }); return res;
+  }
 
   /* ---------- Aktionen ---------- */
   const POOR = 'Dafür reichen deine Vorräte nicht.', BUSY = 'Alle Bautrupps sind beschäftigt.';
@@ -248,12 +290,23 @@ const FL = (() => {
     garrison(i, n, who = 'P') { const t = S.ter[i], p = pl(who); if (!t || t.o !== who) return ''; n = clamp(n, -t.g, p.u.m); t.g += n; p.u.m -= n; return n ? '' : 'Dafür fehlt dir Miliz in der Reserve.'; },
     attack(i, u, tac, who = 'P', aim = 'raub') {
       const t = S.ter[i], p = pl(who); if (!t) return ''; if (night()) return 'Zwischen 22 und 6 Uhr zieht keine Truppe los.'; if (sum(u) < 1) return 'Wähle mindestens einen Mann aus.'; if (who === 'P' && S.march.filter(x => x.who === 'P' && !x.back).length >= 2) return 'Zwei deiner Truppen sind schon unterwegs.'; if (t.o === who) return 'Das Gebiet gehört dir schon.'; if (!frontier(who).includes(i) && !(i < 5 && S.siege.some(x => x.i === i && x.by === who))) return 'Das Gebiet grenzt nicht an deines.';
+      if (who === 'P' && t.o && i < 5 && aim !== 'belag') return 'Hauptorte überfällst du mit Booten.';
       if (t.o) { if (S.t < 5) return 'In den ersten fünf Tagen gilt Anfängerschutz.'; if (law('frieden')) return 'Der Talrat hat Landfrieden beschlossen.'; if (t.prot > S.t) return 'Das Gebiet steht noch unter Schutz.'; if (who === 'P' && S.ally === t.o) return 'Ihr seid verbündet.'; if (p.lord === t.o) return 'Dein Lehnsherr. Dafür brauchst du einen Aufstand.'; if (pl(t.o).lord === who) return 'Das ist dein Vasall.'; if (who === 'P' && S.vac.until > S.t) return 'Während des Urlaubs ruht dein Heer.'; if (S.siege.some(x => x.i === i)) return 'Dieser Ort wird schon belagert.'; if (aim === 'belag' && S.t < 21) return 'Belagerungen sind ab Woche 4 möglich.'; }
       const L = line(path(who, i)), help = who === 'P' && S.deal.help && S.deal.help !== t.o ? 15 : 0; if (help) S.deal.help = 0; u = { ...zero(), ...u }; for (const k of UK) { u[k] = Math.min(u[k], p.u[k]); p.u[k] -= u[k]; }
       let d = durOf(L, who, u); if (t.o === 'P') d = Math.max(d, .18); const end = t.o ? dayEnd(S.t, d) : S.t + d, o = { id: S.id++, who, i, u, help, tac, aim: i < 5 ? aim : '', L, p: 0, dur: end - S.t, vs: t.o }; o.etac = Math.floor(rnd(3)); const D = defence(i);
       o.hint = who === 'P' ? (R1('P', 'k', 3) || S.deal.spaehen > S.t || count('P', 'turm') && rnd() < .7 ? o.etac : -1) : (R1('P', 'k', 3) || S.deal.spaehen > S.t || D.tw && rnd() < .7 ? tac : -1);
       S.march.push(o); if (who === 'P') { if (t.o) { pl(t.o).rel -= 28; S.deal['frieden' + t.o] = 0; } emit('march', { i }); say(`Deine Truppe zieht nach ${NAMES[i]}.`); } else if (t.o === 'P') { emit('alarm', { id: o.id, i }); say(aim === 'belag' ? `Ich belagere ${NAMES[i]}, bis du aufgibst.` : `Ich hole mir ${NAMES[i]}!`, who, true, i); } return '';
     },
+    // Überfall: zwei Boote mit Besatzung landen an Uferstelle l1 und l2. Danach läuft das Gefecht im Browser, kampfende bringt die Befehle.
+    raubzug(i, u1, u2, l1, l2) {
+      const p = pl('P'), e = raubNein(i); if (e) return e; if (!count('P', 'kaserne')) return 'Dafür brauchst du eine Kaserne.'; if (S.kampf) return 'Ein Gefecht läuft schon.'; if (S.heim.length) return 'Deine Kriegsboote sind noch auf dem Heimweg.';
+      const U = KAMPF.geo(i).ufer, Bo = [[u1, l1], [u2, l2]].map(([u, l]) => ({ u: { m: u.m || 0, s: u.s || 0, b: u.b || 0 }, l: clamp(l, 0, U.length - 1) })).filter(b => sum(b.u)); if (!Bo.length) return 'Schick zuerst Krieger auf ein Boot.'; if (Bo.some(b => sum(b.u) > KAMPF.PLATZ)) return `In ein Boot passen ${KAMPF.PLATZ} Krieger.`; for (const k of KA) if (Bo.reduce((a, b) => a + b.u[k], 0) > p.u[k]) return 'So viele Krieger hast du nicht im Dorf.';
+      for (const b of Bo) for (const k of KA) p.u[k] -= b.u[k]; S.besatz = [u1, u2].map(u => ({ m: u.m || 0, s: u.s || 0, b: u.b || 0 })); S.kampf = lage('raub', 'P', i, Bo); return '';
+    },
+    abwehr() { const d = S.droht; if (!d) return 'Gerade greift niemand an.'; if (S.kampf) return 'Ein Gefecht läuft schon.'; S.droht = null; S.kampf = lage('schutz', d.who, 0, d.boote, d.neu); return ''; },
+    kampfende(log) { if (!S.kampf) return 'Das Gefecht ist schon entschieden.'; abrechnen(S.kampf, log); return ''; },
+    palisade(n) { const t = S.ter[0], p = pl('P'), L = t.pal ??= [], g = KAMPF.geo(0).pal; if (!g[n]) return ''; if (L.includes(n)) { t.pal = L.filter(x => x !== n); give('P', 'holz', PALC.holz / 2); return ''; } if (L.length >= palMax('P')) return pl('P').city < 5 ? 'Für mehr Palisaden muss dein Hauptort wachsen.' : 'Mehr Palisaden passen nicht.'; if (t.b.some(b => palTrifft(g[n], b.k, b.x, b.z))) return 'Hier steht schon etwas.'; if (!can(p, PALC)) return POOR; pay(p, PALC); L.push(n); emit('build', { x: g[n].x, z: g[n].z }); return ''; },
+    posten(n, x, z) { if (n !== 0 && n !== 1) return ''; const q = KAMPF.anLand(0, x, z), P = posten(0); S.wehr = P.map((p, m) => m === n ? [q.x, q.z] : [p.x, p.z]); return ''; },
     sally(tac) { const s = S.siege.find(x => x.i === 0), p = pl('P'); if (!s) return ''; if (sum(p.u) < 1) return 'Du hast keine Truppen in Reserve.'; breakSiege(s, { ...p.u }, 'P', tac); return ''; },
     ship(good, n, buy) {
       const p = pl('P'), bt = boats(); n = Math.floor(n); if (S.siege.some(x => x.i === 0)) return 'Dein Hauptort wird belagert. Niemand kommt hinaus.'; if (S.boats.filter(b => b.who === 'P').length >= bt.n) return 'Alle Boote und Karren sind unterwegs.'; if (n < 1) return 'Es ist nichts geladen.'; const r = boatRoute('P'), land = !r || !r.wet;
@@ -381,8 +434,8 @@ const FL = (() => {
     { n: 'Einen Damm besitzen', ok: () => S.dams.some(d => d.o === 'P' && !d.end) }, { n: 'Ein Bündnis schließen', ok: () => !!S.ally }, { n: '40 Eisen im Lager', ok: () => pl('P').g.eisen >= 40 }, { n: 'Ein Gebiet an der Küste besitzen', ok: () => own('P').some(i => REG[i] === 2) },
     { n: 'Eine Burg bauen', ok: () => count('P', 'burg') }, { n: '500 Vorräte für den Winter', ok: () => FOOD.reduce((a, k) => a + pl('P').g[k], 0) >= 500 }, { n: 'Ein Großes Werk beginnen', ok: () => !!S.work.P }, { n: 'Auf Platz 1 stehen', ok: () => leader() === 'P' },
   ];
-  const TASK = { ernte: ['Viermal einsammeln', 4], bau: ['Zwei Bauaufträge geben', 2], handel: ['120 Waren verkaufen', 120], rekrut: ['10 Mann anwerben', 10], geschenk: ['Einem Nachbarn etwas schenken', 1], haupt: ['Zwei Hauptleute losschicken', 2] };
-  function newTasks() { if (day() === S.taskDay) return; S.taskDay = day(); S.tasks = S.tasks.filter(t => t.ok || S.t - t.t < 3); const pool = Object.keys(TASK).filter(k => (k !== 'haupt' || week() > 1) && (k !== 'rekrut' || count('P', 'kaserne')) && !S.tasks.some(t => t.k === k && !t.ok)); for (let i = 0; i < 3 && pool.length && S.tasks.length < 9; i++) { const k = pool.splice(Math.floor(rnd(pool.length)), 1)[0]; S.tasks.push({ k, n: 0, need: TASK[k][1], t: day() }); } }
+  const TASK = { ernte: ['Viermal einsammeln', 4], bau: ['Zwei Bauaufträge geben', 2], handel: ['120 Waren verkaufen', 120], rekrut: ['10 Mann anwerben', 10], geschenk: ['Einem Nachbarn etwas schenken', 1], haupt: ['Zwei Hauptleute losschicken', 2], raub: ['Ein Dorf überfallen', 1] };
+  function newTasks() { if (day() === S.taskDay) return; S.taskDay = day(); S.tasks = S.tasks.filter(t => t.ok || S.t - t.t < 3); const pool = Object.keys(TASK).filter(k => (k !== 'haupt' || week() > 1) && (k !== 'rekrut' && k !== 'raub' || count('P', 'kaserne')) && (k !== 'raub' || S.t > 5 && sum(pl('P').u) > 7) && !S.tasks.some(t => t.k === k && !t.ok)); for (let i = 0; i < 3 && pool.length && S.tasks.length < 9; i++) { const k = pool.splice(Math.floor(rnd(pool.length)), 1)[0]; S.tasks.push({ k, n: 0, need: TASK[k][1], t: day() }); } }
   function newWeek(w) {
     emit('week', { w }); w > 1 && say(`Woche ${w}: ${WEEK[w - 1]}.`); const at = (w - 1) * 7, V = (k, d) => { S.evWeek[k] = at + d; };
     if (w === 3) S.evWeek.fair = at + 5; if (w === 6) V('brand', 2.4); if (w === 7) V('ernte', 4.5); if (w === 8) { S.schiff = at + 6; S.schiffN = 1200; say('Das große Handelsschiff liegt sechs Tage lang vor der Küste und zahlt 60 % mehr.'); } if (w === 9) V('flut', 5.4); if (w === 10) { S.dams.forEach(d => { d.open = true; }); emit('dam', {}); S.boats.forEach(b => { b.land = true; }); }
@@ -430,6 +483,8 @@ const FL = (() => {
     if (S.auto && !vac && S.boats.filter(b => b.who === 'P').length < boats().n) { const a = S.auto, n = Math.min(boats().cap, Math.floor(pl('P').g[a.good] - a.keep)); if (n >= 25 && !A.ship(a.good, n)) S.boats.at(-1).auto = 1; }
     if (!ice() && rnd() < dt * 9 && S.boats.length < 7) { const k = pick(AI.filter(alive)), r = k && boatRoute(k); if (r?.wet) S.boats.push({ id: S.id++, who: k, good: 'holz', n: 0, p: 0, back: false, r: { segs: r.segs, at: r.at } }); }
     for (const m of S.march) { m.p += dt / m.dur; if (m.p >= 1) { if (m.back) { const p = pl(m.who); for (const k of UK) p.u[k] += m.u[k]; if (m.loot) for (const k in m.loot) { const n = Math.round(give(m.who, k, m.loot[k])); if (n && m.who === 'P') emit('gain', { good: k, n }); } m.done = true; } else resolve(m); } } S.march = S.march.filter(m => !m.done);
+    if (S.kampf && S.t > S.kampf.bis) abrechnen(S.kampf, null); if (S.droht && S.t >= S.droht.t && !S.kampf) { const d = S.droht; S.droht = null; if (raubNein(0, d.who) && !((S.ter[0].rp || 0) > S.t)) { for (const b of d.boote) for (const k of KA) pl(d.who).u[k] += b.u[k]; say(`${NAME[d.who]} ist umgekehrt.`); } else abrechnen(lage('schutz', d.who, 0, d.boote, d.neu), null); }
+    for (const h of S.heim) if (S.t >= h.t) { h.done = 1; for (const k of KA) pl('P').u[k] += h.u[k]; for (const k in h.loot) { const n = Math.round(give('P', k, h.loot[k])); if (n) emit('gain', { good: k, n }); } if (sum(h.u)) say('Deine Kriegsboote sind zurück.'); } S.heim = S.heim.filter(h => !h.done);
     for (const s of [...S.siege]) if (S.t >= s.end && S.siege.includes(s)) subdue(s); if (S.over) return;
     for (const h in S.hl) { const x = S.hl[h]; if (x.job === null || S.t < x.end) continue; const j = HL[h].jobs[x.job][0], n = HL[h].p; x.job = null; x.x++; const l = Math.min(5, 1 + Math.floor(x.x / 5)); if (l > x.l) { x.l = l; say(`${n} ist jetzt Stufe ${l}.`); } hlDone(j, x.l, n); }
     if (S.ev && S.t > S.ev.until) { const e = S.ev; S.ev = null; const o = EV[e.k].opt(e); o[o.length - 1].go(e); }
@@ -449,6 +504,6 @@ const FL = (() => {
   /* ---------- Verwalter: spielt beim Vorspringen für den Spieler ---------- */
   function deputy() { }
   const forecast = () => { const o = []; for (let i = 0; i < 2; i++) { const w = week() + i; if (w < 13) o.push([w, Math.round(clamp(seaWater((w - 1) * 7 + 1) / 1, 0, 1) * 100)]); } return o; };
-  return { DAYS, PROD, GOODS, GK, TYPE, NAMES, NAME, SEASON, B, BK, BT, MAXL, U, UK, TAC, AI, ALL, EV, Q, GOAL, TASK, A, HUBR, FO, foCost, foTime, foSpeed, HL, ORT, ORTE, ortAt, hasOrt, LAW, GW, GWC, CITY, CHRON, WEEK, REG, shut, raub, score, PTS, table, ruhm, live, leader, vassals, rank, week, season, ice, open, day, fresh, step, deals, worth, rate, tax, needs, cost, damCost, can, have, cap, night, own, hub, frontier, defence, power, beats, clamp, waterOf, damHurts, boatRoute, boats, busy, crews, crewC, count, num, garr, away, sum, zero, troopMax, troops, sold, wacht, slots, settleCost, settleTime, canPlace, spots, bestSpot, terAt, cell, segAt, down, line, path, durOf, pl, law, sellF, workP, forecast, deputy, W, get S() { return S; }, set S(x) { S = x; B.werk ??= { hx: 4.3, hz: 3, c: {}, n: 'Großes Werk' }; }, take() { const o = out; out = []; return o; } };
+  return { KAMPF, lage_: lage, flussweg, reichweite, raubNein, schaetze, wehr, posten, palMax, PALC, palTrifft, DAYS, PROD, GOODS, GK, TYPE, NAMES, NAME, SEASON, B, BK, BT, MAXL, U, UK, TAC, AI, ALL, EV, Q, GOAL, TASK, A, HUBR, FO, foCost, foTime, foSpeed, HL, ORT, ORTE, ortAt, hasOrt, LAW, GW, GWC, CITY, CHRON, WEEK, REG, shut, raub, score, PTS, table, ruhm, live, leader, vassals, rank, week, season, ice, open, day, fresh, step, deals, worth, rate, tax, needs, cost, damCost, can, have, cap, night, own, hub, frontier, defence, power, beats, clamp, waterOf, damHurts, boatRoute, boats, busy, crews, crewC, count, num, garr, away, sum, zero, troopMax, troops, sold, wacht, slots, settleCost, settleTime, canPlace, spots, bestSpot, terAt, cell, segAt, down, line, path, durOf, pl, law, sellF, workP, forecast, deputy, W, get S() { return S; }, set S(x) { S = x; if (x) { x.heim ??= []; x.kampf ??= null; x.droht ??= null; } B.werk ??= { hx: 4.3, hz: 3, c: {}, n: 'Großes Werk' }; }, take() { const o = out; out = []; return o; } };
 })();
 if (typeof module !== 'undefined') module.exports = FL;
